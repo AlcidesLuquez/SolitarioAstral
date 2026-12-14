@@ -418,6 +418,8 @@ explain.ts`) devuelve un código de motivo según las reglas de cada juego; la U
 - **Palos de Spider**: opciones `oneSuit` (con 1 palo) y `redSuit`/`blackSuit` (con 2). Cambiar
   los palos no cambia el orden de los rangos, así que las semillas verificadas siguen sirviendo.
   La elección del jugador también se aplica en el camino, la mano del día y los desafíos.
+- **Opciones y portada**: la hoja de opciones se arma en secciones `<details>` (helper `section` en
+  `openSheet`); la portada agrupa sus botones en Jugar, Retos y Tu progreso, con Opciones al final.
 - **Zoom por doble toque (iOS)**: `touch-action: manipulation` en toda la página, `touchend` y
   `gesturestart` cancelados en la mesa, y si igual quedó con zoom, tocar la mesa lo restablece
   reescribiendo el viewport.

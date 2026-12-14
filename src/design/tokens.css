@@ -56,6 +56,7 @@
   /* Texto sobre la mesa */
   --text-on-table: #ece3c9;
   --text-on-table-muted: #a9b2c4;
+  --line-subtle: rgba(233, 211, 154, 0.18);
 
   /* Tipografía */
   --font-title: 'Cormorant', 'Iowan Old Style', Georgia, serif;

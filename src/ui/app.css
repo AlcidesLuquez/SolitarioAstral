@@ -1602,3 +1602,63 @@ body {
 .week-chart__caption {
   text-align: center;
 }
+
+/* --- Secciones de opciones (v2) --- */
+.sheet__section {
+  border-top: 1px solid var(--line-subtle);
+  padding: var(--space-2) 0;
+}
+.sheet__section-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--touch-target-min);
+  justify-content: center;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+.sheet__section-title::-webkit-details-marker {
+  display: none;
+}
+.sheet__section-name {
+  font-family: var(--font-title);
+  font-size: 1.15rem;
+  color: var(--accent-gold-bright);
+}
+.sheet__section-name::before {
+  content: '▸ ';
+  display: inline-block;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.sheet__section[open] .sheet__section-name::before {
+  transform: rotate(90deg);
+}
+.sheet__section-hint {
+  font-size: 0.8rem;
+  color: var(--text-on-table-muted);
+}
+.sheet__section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+/* --- Grupos de la portada (v2) --- */
+.cover__group-title {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  font-weight: normal;
+  color: var(--text-on-table-muted);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+.cover__options {
+  justify-self: center;
+  margin-top: var(--space-2);
+}
+.cover__more.cover__more--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

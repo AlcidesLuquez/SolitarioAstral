@@ -155,6 +155,8 @@ function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): 
     el('span', 'cover__daily-label', `☾ ${tr.t('dailyTitle')}`),
     el('span', 'cover__daily-detail', tr.t('dailyCoverDetail', { n: tr.plural('days', streak) })),
   );
+  // Secciones: jugar, retos y progreso; las opciones al final.
+  menu.appendChild(el('h3', 'cover__group-title', tr.t('coverPlay')));
   menu.appendChild(daily);
   const group = el('div', 'cover__new');
   group.setAttribute('role', 'group');
@@ -171,11 +173,6 @@ function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): 
     );
   }
   group.append(label, games);
-  const more = el('div', 'cover__more');
-  more.append(
-    button('button', tr.t('menu'), actions.openOptions),
-    button('button', tr.t('stats'), views.stats),
-  );
   const got = ACHIEVEMENTS.filter((a) => a.id in model.unlocked).length;
   const sky = button('button cover__sky-button', '', views.achievements);
   sky.append(
@@ -186,11 +183,26 @@ function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): 
       tr.t('achievementsCount', { got: String(got), total: String(ACHIEVEMENTS.length) }),
     ),
   );
-  more.appendChild(sky);
-  more.appendChild(button('button', tr.t('pathTitle'), views.path));
-  more.appendChild(button('button', tr.t('challengesTitle'), views.challenges));
-  more.appendChild(button('button', tr.t('journalTitle'), views.journal));
-  menu.append(group, more);
+  const adventures = el('div', 'cover__more cover__more--two');
+  adventures.append(
+    button('button', tr.t('pathTitle'), views.path),
+    button('button', tr.t('challengesTitle'), views.challenges),
+  );
+  const progress = el('div', 'cover__more');
+  progress.append(
+    sky,
+    button('button', tr.t('stats'), views.stats),
+    button('button', tr.t('journalTitle'), views.journal),
+  );
+  const options = button('button cover__options', tr.t('menu'), actions.openOptions);
+  menu.append(
+    group,
+    el('h3', 'cover__group-title', tr.t('coverAdventures')),
+    adventures,
+    el('h3', 'cover__group-title', tr.t('coverProgress')),
+    progress,
+    options,
+  );
   return menu;
 }
 

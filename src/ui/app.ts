@@ -1483,6 +1483,22 @@ export class App {
     header.append(title, close);
     content.appendChild(header);
 
+    // Opciones agrupadas en secciones plegables: solo "Nueva partida" arranca abierta.
+    const section = (titleKey: MessageKey, summaryKey: MessageKey, open = false): HTMLElement => {
+      const details = el('details', 'sheet__section');
+      details.open = open;
+      const summary = el('summary', 'sheet__section-title');
+      summary.append(
+        el('span', 'sheet__section-name', tr.t(titleKey)),
+        el('span', 'sheet__section-hint', tr.t(summaryKey)),
+      );
+      const body = el('div', 'sheet__section-body');
+      details.append(summary, body);
+      content.appendChild(details);
+      return body;
+    };
+    let target = section('sectionNewGame', 'sectionNewGameHint', true);
+
     // Juego y opciones de la variante (se aplican al empezar una partida nueva).
     const fieldsHost = el('div', 'sheet__fields');
     const renderFields = (): void => {
@@ -1508,7 +1524,7 @@ export class App {
         );
       }
     };
-    content.appendChild(
+    target.appendChild(
       this.segmented(
         tr.t('game'),
         variantRegistry.ids.map((id) => ({
@@ -1531,14 +1547,14 @@ export class App {
       ),
     );
     renderFields();
-    content.appendChild(fieldsHost);
+    target.appendChild(fieldsHost);
     const start = el('button', 'button button--primary', tr.t('startNew'));
     start.type = 'button';
     start.addEventListener('click', () => {
       this.sheet.close();
       this.startRandomGame(draftVariant, draftOptions);
     });
-    content.appendChild(start);
+    target.appendChild(start);
 
     const winnable = this.segmented(
       tr.t('winnableOnly'),
@@ -1558,9 +1574,11 @@ export class App {
       this.openHelp(draftVariant);
     });
     winnable.appendChild(howTo);
-    content.appendChild(winnable);
+    target.appendChild(winnable);
 
-    content.appendChild(
+    target = section('sectionPlay', 'sectionPlayHint');
+
+    target.appendChild(
       this.segmented(
         tr.t('autoFoundation'),
         [
@@ -1575,7 +1593,8 @@ export class App {
       ),
     );
     const toggle = (key: MessageKey, current: boolean, apply: (on: boolean) => void): void => {
-      content.appendChild(
+      // Se agrega a la sección vigente al momento de llamarla.
+      target.appendChild(
         this.segmented(
           tr.t(key),
           [
@@ -1593,24 +1612,13 @@ export class App {
       this.saveSettings({ showTimer: on });
       this.updateTimer();
     });
-    toggle('largeIndices', this.settings.largeIndices, (on) => {
-      this.saveSettings({ largeIndices: on });
-      this.board.setLargeIndices(on);
-      this.board.render(this.session.state, this.session.layout, 'instant');
+    toggle('showScore', this.settings.showScore, (on) => {
+      this.saveSettings({ showScore: on });
+      this.updateStatus();
     });
-    content.appendChild(
-      collectionField(
-        tr,
-        this.progress.unlocked,
-        { back: this.settings.back, table: this.settings.table, orla: this.settings.orla },
-        (kind, id) => {
-          this.saveSettings({ [kind]: id });
-          this.applyCosmetics();
-          this.board.render(this.session.state, this.session.layout, 'instant');
-        },
-      ),
-    );
-    content.appendChild(
+
+    target = section('sectionView', 'sectionViewHint');
+    target.appendChild(
       this.segmented(
         tr.t('animationSpeed'),
         [
@@ -1624,14 +1632,23 @@ export class App {
         },
       ),
     );
-    toggle('showScore', this.settings.showScore, (on) => {
-      this.saveSettings({ showScore: on });
-      this.updateStatus();
+    toggle('largeIndices', this.settings.largeIndices, (on) => {
+      this.saveSettings({ largeIndices: on });
+      this.board.setLargeIndices(on);
+      this.board.render(this.session.state, this.session.layout, 'instant');
     });
-    toggle('ambientSound', this.settings.ambientSound, (on) => {
-      this.saveSettings({ ambientSound: on });
-      this.ambient.setEnabled(on); // este toque desbloquea el audio en iOS
-    });
+    target.appendChild(
+      collectionField(
+        tr,
+        this.progress.unlocked,
+        { back: this.settings.back, table: this.settings.table, orla: this.settings.orla },
+        (kind, id) => {
+          this.saveSettings({ [kind]: id });
+          this.applyCosmetics();
+          this.board.render(this.session.state, this.session.layout, 'instant');
+        },
+      ),
+    );
     toggle('ambience', this.settings.ambience, (on) => {
       this.saveSettings({ ambience: on });
       this.refreshAmbience();
@@ -1651,12 +1668,20 @@ export class App {
       },
     );
     hemisphere.appendChild(el('p', 'field__hint', tr.t('hemisphereHelp')));
-    content.appendChild(hemisphere);
+    target.appendChild(hemisphere);
+
+    target = section('sectionSound', 'sectionSoundHint');
     toggle('sound', this.settings.sound, (on) => {
       this.saveSettings({ sound: on });
       this.sounds.setEnabled(on);
       if (on) this.sounds.place(); // muestra (y desbloquea el audio en iOS con este toque)
     });
+    toggle('ambientSound', this.settings.ambientSound, (on) => {
+      this.saveSettings({ ambientSound: on });
+      this.ambient.setEnabled(on); // este toque desbloquea el audio en iOS
+    });
+
+    target = section('sectionHand', 'sectionHandHint');
 
     // Semilla: visible, copiable e ingresable para rejugar una mano.
     const seedField = el('div', 'field');
@@ -1715,7 +1740,9 @@ export class App {
       input.removeAttribute('aria-invalid');
     });
     seedField.append(form, seedError, el('p', 'field__hint', tr.t('seedHelp')));
-    content.appendChild(seedField);
+    target.appendChild(seedField);
+
+    target = section('sectionGeneral', 'sectionGeneralHint');
 
     // La ayuda del teclado solo tiene sentido con teclado y mouse (no en el iPhone).
     if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
@@ -1724,10 +1751,10 @@ export class App {
         el('div', 'field__label', tr.t('keyboard')),
         el('p', 'field__hint', tr.t('keyboardHelp')),
       );
-      content.appendChild(keys);
+      target.appendChild(keys);
     }
 
-    content.appendChild(
+    target.appendChild(
       this.segmented(
         tr.t('language'),
         LOCALES.map((l) => ({ value: l, label: l === 'es' ? 'Español' : 'Русский' })),
@@ -1747,7 +1774,8 @@ export class App {
       this.sheet.close();
       this.openCover();
     });
-    content.append(home, this.versionLine());
+    target.appendChild(home);
+    content.appendChild(this.versionLine());
 
     this.sheet.replaceChildren(content);
     if (!this.sheet.open) this.sheet.showModal();
