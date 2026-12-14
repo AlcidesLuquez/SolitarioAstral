@@ -5,9 +5,10 @@
  */
 import type { Card, EmptyHint, GameState, LayoutDescriptor } from '../engine';
 import { compactThresholdPx, createCardElement, type CardDetail } from '../design/card';
-import { cardName, type Locale } from '../design/labels';
+import { cardBackName, cardName, type Locale } from '../design/labels';
 import { computeGeometry, type Geometry, type Rect } from './geometry';
 import type { Translator } from './i18n';
+import { normalizeCursor, type Cursor } from './keyboard-nav';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -57,6 +58,10 @@ export class Board {
   private readonly slotLayer: HTMLDivElement;
   private readonly highlightLayer: HTMLDivElement;
   private readonly cardLayer: HTMLDivElement;
+  private readonly cursorLayer: HTMLDivElement;
+  /** Teclado: carta señalada y cartas levantadas (se dibujan sobre las cartas). */
+  private cursor: Cursor | null = null;
+  private selection: Cursor | null = null;
   private readonly cardEls = new Map<string, CardEl>();
   private slotEls = new Map<string, HTMLDivElement>();
   private layout: LayoutDescriptor | null = null;
@@ -72,6 +77,7 @@ export class Board {
     this.slotLayer = this.layer('board__slots');
     this.highlightLayer = this.layer('board__highlights');
     this.cardLayer = this.layer('board__cards');
+    this.cursorLayer = this.layer('board__cursor');
     parent.appendChild(this.element);
     this.updateLabels();
   }
@@ -200,6 +206,8 @@ export class Board {
   /** Dibuja el estado. `animate`: FLIP desde la posición anterior; `deal`: desde el mazo. */
   render(state: GameState, layout: LayoutDescriptor, mode: RenderMode): void {
     this.ensureSlots(layout);
+    // Una jugada (o deshacer) invalida las cartas levantadas con el teclado.
+    if (state !== this.state) this.selection = null;
     const geometry = this.measure(layout, state);
     this.geometry = geometry;
     this.state = state;
@@ -286,6 +294,75 @@ export class Board {
         this.cardEls.delete(id);
       }
     }
+    this.drawKeyboard();
+  }
+
+  /* ---------------- Teclado ---------------- */
+
+  /** Cursor ya ajustado al estado actual. */
+  get keyboardCursor(): Cursor | null {
+    if (!this.layout || !this.state) return null;
+    return normalizeCursor(this.layout, this.state, this.cursor);
+  }
+
+  get keyboardSelection(): Cursor | null {
+    return this.selection;
+  }
+
+  setKeyboard(cursor: Cursor | null, selection: Cursor | null): void {
+    this.cursor = cursor;
+    this.selection = selection;
+    this.drawKeyboard();
+  }
+
+  /** Rectángulo que cubre las cartas de una pila desde `index` (o el lugar vacío). */
+  private spanRect(pileId: string, index: number): Rect | null {
+    const geometry = this.geometry;
+    const pile = this.state?.piles.find((p) => p.id === pileId);
+    if (!geometry || !pile) return null;
+    const rects = pile.cards
+      .slice(Math.max(0, index))
+      .map((c) => geometry.cards.get(c.id))
+      .filter((r) => r !== undefined);
+    if (index < 0 || rects.length === 0) return geometry.slots.get(pileId) ?? null;
+    const x = Math.min(...rects.map((r) => r.x));
+    const y = Math.min(...rects.map((r) => r.y));
+    const right = Math.max(...rects.map((r) => r.x)) + geometry.cardW;
+    const bottom = Math.max(...rects.map((r) => r.y)) + geometry.cardH;
+    return { x, y, w: right - x, h: bottom - y };
+  }
+
+  private drawKeyboard(): void {
+    this.cursorLayer.replaceChildren();
+    const marks: [Cursor | null, string][] = [
+      [this.selection, 'kbd-mark kbd-mark--selected'],
+      [this.keyboardCursor, 'kbd-mark'],
+    ];
+    for (const [cursor, className] of marks) {
+      const rect = cursor ? this.spanRect(cursor.pileId, cursor.index) : null;
+      if (!rect) continue;
+      const mark = document.createElement('div');
+      mark.className = className;
+      mark.style.transform = translate(rect.x, rect.y);
+      mark.style.width = `${String(rect.w)}px`;
+      mark.style.height = `${String(rect.h)}px`;
+      this.cursorLayer.appendChild(mark);
+    }
+  }
+
+  /** Nombre accesible de lo señalado: pila y carta (o "vacía"). */
+  describeCursor(): string {
+    const cursor = this.keyboardCursor;
+    const slot = this.layout?.slots.find((s) => s.pileId === cursor?.pileId);
+    if (!cursor || !slot) return '';
+    const tr = this.translator;
+    const card = this.state?.piles.find((p) => p.id === cursor.pileId)?.cards[cursor.index];
+    const what = !card
+      ? tr.t('kbdEmpty')
+      : card.faceUp
+        ? cardName(card.suit, card.rank, tr.locale)
+        : cardBackName(tr.locale);
+    return `${tr.t(`pile.${slot.kind}`)}: ${what}`;
   }
 
   /** Pila e índice de la carta bajo un elemento tocado. */

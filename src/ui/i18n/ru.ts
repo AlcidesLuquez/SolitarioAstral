@@ -69,6 +69,10 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   'pile.freecell': 'Свободная ячейка',
   empty: 'пусто',
   board: 'Игровой стол',
+  kbdEmpty: 'пусто',
+  keyboard: 'Клавиатура',
+  keyboardHelp:
+    'Стрелки — перемещение по столу. Enter — сыграть карту (на колоде — взять карту). Пробел — поднять карты и положить их в другую стопку. Esc — отмена. H — подсказка. Ctrl+Z / Ctrl+Y — отменить и вернуть ход.',
 };
 
 /** Ruso: one (1, 21…), few (2–4, 22–24…), many (5–20, 25…), other (fracciones). */

@@ -67,6 +67,10 @@ export const es = {
   'pile.freecell': 'Celda libre',
   empty: 'vacía',
   board: 'Mesa de juego',
+  kbdEmpty: 'vacía',
+  keyboard: 'Teclado',
+  keyboardHelp:
+    'Flechas: moverse por la mesa. Enter: jugar la carta (en el mazo, robar). Espacio: levantar cartas y soltarlas en otra pila. Esc: cancelar. H: pista. Ctrl+Z / Ctrl+Y: deshacer y rehacer.',
 } as const;
 
 export type MessageKey = keyof typeof es;

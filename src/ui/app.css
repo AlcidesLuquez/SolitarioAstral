@@ -75,7 +75,8 @@ body {
 }
 .board__slots,
 .board__highlights,
-.board__cards {
+.board__cards,
+.board__cursor {
   position: absolute;
   inset: 0;
 }
@@ -86,6 +87,29 @@ body {
 .board__cards {
   z-index: 2;
   pointer-events: none;
+}
+.board__cursor {
+  z-index: 3;
+  pointer-events: none;
+}
+.kbd-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: var(--card-radius);
+  box-shadow: var(--kbd-cursor);
+}
+.kbd-mark--selected {
+  box-shadow: var(--kbd-selected);
+}
+/* Solo para lectores de pantalla. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .board .slot {
   position: absolute;

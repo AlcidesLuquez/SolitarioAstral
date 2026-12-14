@@ -15,6 +15,7 @@ import { Board, type RenderMode } from './board';
 import { createTranslator, type Locale, type MessageKey, type Translator } from './i18n';
 import { icon, type IconName } from './icons';
 import { attachInput } from './input';
+import { attachKeyboard } from './keyboard';
 import { randomSeed } from './seed';
 import { SolverClient } from './solver-client';
 import { createSounds } from './sound';
@@ -87,6 +88,8 @@ export class App {
   private readonly statusTimer = el('span', 'status__timer');
   private readonly completeButton = el('button', 'complete-button');
   private readonly toast = el('div', 'toast');
+  /** Región invisible que lee el lector de pantalla al mover el cursor del teclado. */
+  private readonly announcer = el('div', 'visually-hidden');
   private toastTimer = 0;
   private readonly sounds = createSounds();
   private hintPending = false;
@@ -142,7 +145,8 @@ export class App {
     });
     this.toast.setAttribute('role', 'status');
     this.toast.setAttribute('aria-live', 'polite');
-    boardHost.append(this.completeButton, this.toast);
+    this.announcer.setAttribute('aria-live', 'polite');
+    boardHost.append(this.completeButton, this.toast, this.announcer);
     // El reloj de la barra se actualiza solo si está visible.
     window.setInterval(() => {
       if (this.settings.showTimer && document.visibilityState === 'visible') this.updateTimer();
@@ -182,10 +186,30 @@ export class App {
       });
     }).observe(this.board.element);
 
+    attachKeyboard(this.board, {
+      session: () => this.session,
+      play: (step) => {
+        this.play(step, 'animate');
+      },
+      interrupt: () => {
+        this.flushPending();
+      },
+      hint: () => {
+        this.requestHint();
+      },
+      announce: (text) => {
+        this.announcer.textContent = text;
+      },
+      blocked: () => this.sheet.open,
+    });
+
+    // Deshacer: Ctrl+Z (Cmd+Z). Rehacer: Ctrl+Shift+Z o Ctrl+Y.
     document.addEventListener('keydown', (event) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
+      if (!(event.ctrlKey || event.metaKey) || this.sheet.open) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
       event.preventDefault();
-      this.step(event.shiftKey ? this.session.redo() : this.session.undo());
+      this.step(key === 'y' || event.shiftKey ? this.session.redo() : this.session.undo());
     });
 
     // Al pasar a segundo plano se pausa el reloj y se guarda (iOS puede cerrar la app ahí).
@@ -795,6 +819,16 @@ export class App {
     content.appendChild(seedField);
 
     content.appendChild(this.statsSection());
+
+    // La ayuda del teclado solo tiene sentido con teclado y mouse (no en el iPhone).
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      const keys = el('section', 'field');
+      keys.append(
+        el('div', 'field__label', tr.t('keyboard')),
+        el('p', 'field__hint', tr.t('keyboardHelp')),
+      );
+      content.appendChild(keys);
+    }
 
     content.appendChild(
       this.segmented(

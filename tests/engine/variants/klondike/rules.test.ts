@@ -332,7 +332,7 @@ describe('propiedades con muchas semillas', () => {
     }
     expect(violations).toEqual([]);
     expect(steps).toBeGreaterThan(1000);
-  });
+  }, 20_000); // muchas partidas al azar: con todos los archivos en paralelo supera los 5 s por defecto
 
   it('autoMoves en partidas reales solo propone moves legales', () => {
     for (let i = 0; i < 40; i++) {
