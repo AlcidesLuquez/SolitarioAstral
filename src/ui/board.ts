@@ -457,8 +457,11 @@ export class Board {
     }
   }
 
-  /** Resalta los destinos legales (sobre la carta de arriba de cada pila o su lugar vacío). */
-  highlight(pileIds: readonly string[]): void {
+  /**
+   * Resalta los destinos legales (sobre la carta de arriba de cada pila o su lugar vacío).
+   * `variant` agrega una clase modificadora (la pista pinta su destino distinto).
+   */
+  highlight(pileIds: readonly string[], variant = ''): void {
     this.highlightLayer.replaceChildren();
     const geometry = this.geometry;
     const state = this.state;
@@ -470,18 +473,18 @@ export class Board {
       const rect = place ? { x: place.x, y: place.y } : geometry.slots.get(id);
       if (!rect) continue;
       const glow = document.createElement('div');
-      glow.className = 'target-glow';
+      glow.className = variant ? `target-glow ${variant}` : 'target-glow';
       glow.style.transform = translate(rect.x, rect.y);
       this.highlightLayer.appendChild(glow);
     }
   }
 
   /**
-   * Pista: resalta las cartas a mover (desde `index`) y el destino. Se borra con el próximo
-   * toque (`highlight([])`).
+   * Pista: resalta en verde (titilando) las cartas a mover, desde `index`, y en dorado (fijo)
+   * el destino. Se borra con el próximo toque (`highlight([])`).
    */
   showHint(pileId: string, index: number, targetPileId: string | null): void {
-    this.highlight(targetPileId ? [targetPileId] : []);
+    this.highlight(targetPileId ? [targetPileId] : [], 'target-glow--hint-target');
     const geometry = this.geometry;
     const state = this.state;
     if (!geometry || !state) return;
@@ -493,7 +496,7 @@ export class Board {
         : [geometry.slots.get(pileId)].filter((r) => r !== undefined);
     for (const rect of rects) {
       const glow = document.createElement('div');
-      glow.className = 'target-glow target-glow--hint';
+      glow.className = 'target-glow target-glow--hint-source';
       glow.style.transform = translate(rect.x, rect.y);
       this.highlightLayer.appendChild(glow);
     }

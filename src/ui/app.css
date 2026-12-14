@@ -170,8 +170,12 @@ body {
   box-shadow: var(--glow-legal-target);
   animation: glow-in var(--motion-fast) var(--ease-out) both;
 }
-.target-glow--hint {
-  box-shadow: var(--glow-hint);
+/* Pista: origen verde que titila, destino dorado fijo (se distinguen por color y por movimiento). */
+.target-glow--hint-target {
+  box-shadow: var(--glow-hint-target);
+}
+.target-glow--hint-source {
+  box-shadow: var(--glow-hint-source);
   animation:
     glow-in var(--motion-fast) var(--ease-out) both,
     hint-pulse 1.2s ease-in-out 3;
@@ -182,7 +186,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .target-glow--hint {
+  .target-glow--hint-source {
     animation: none;
   }
 }

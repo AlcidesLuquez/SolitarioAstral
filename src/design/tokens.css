@@ -30,6 +30,7 @@
   --accent-gold-bright: #d9b45e;
   --accent-silver: #b8c1cf;
   --accent-moss: #4f6b3a;
+  --accent-leaf: #7fd68c; /* verde hoja claro: se lee sobre la mesa nocturna y sobre el marfil */
 
   /* Medallón de figuras y reverso: azul noche + dorado. */
   --night: #14204a;
@@ -76,7 +77,9 @@
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.2);
   --shadow-card-lifted: 0 6px 14px rgb(0 0 0 / 0.4), 0 2px 4px rgb(0 0 0 / 0.3);
   --glow-legal-target: 0 0 0 2px var(--accent-gold-bright), 0 0 12px rgb(217 180 94 / 0.55);
-  --glow-hint: 0 0 0 2px var(--night-star), 0 0 16px rgb(243 220 154 / 0.7);
+  /* Pista: las cartas a mover en verde hoja, el destino en dorado (más marcado que un destino legal). */
+  --glow-hint-source: 0 0 0 3px var(--accent-leaf), 0 0 16px rgb(127 214 140 / 0.75);
+  --glow-hint-target: 0 0 0 3px var(--accent-gold-bright), 0 0 18px rgb(217 180 94 / 0.8);
   /* Teclado: cursor (anillo claro) y cartas levantadas (resplandor dorado). */
   --kbd-cursor: 0 0 0 3px var(--night-star), 0 0 0 5px rgb(0 0 0 / 0.55);
   --kbd-selected: 0 0 0 3px var(--accent-gold-bright), 0 0 18px rgb(217 180 94 / 0.75);
