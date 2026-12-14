@@ -13,12 +13,15 @@ export interface SavedGame {
   readonly counted: boolean;
   /** La victoria ya se registró (deshacer y volver a ganar no cuenta dos veces). */
   readonly recordedWin: boolean;
+  /** La mano se verificó como ganable antes de repartirla. */
+  readonly verified: boolean;
 }
 
 /** Valida la forma de un guardado leído de almacenamiento; null si no sirve. */
 export function parseSavedGame(value: unknown): SavedGame | null {
   if (!isRecord(value)) return null;
-  const { variant, seed, options, moves, cursor, elapsedMs, counted, recordedWin } = value;
+  const { variant, seed, options, moves, cursor, elapsedMs, counted, recordedWin, verified } =
+    value;
   if (typeof variant !== 'string' || typeof seed !== 'string') return null;
   if (!Array.isArray(moves) || typeof cursor !== 'number') return null;
   const parsedMoves: SavedGame['moves'][number][] = [];
@@ -35,5 +38,6 @@ export function parseSavedGame(value: unknown): SavedGame | null {
     elapsedMs: typeof elapsedMs === 'number' && elapsedMs >= 0 ? elapsedMs : 0,
     counted: counted === true,
     recordedWin: recordedWin === true,
+    verified: verified === true,
   };
 }

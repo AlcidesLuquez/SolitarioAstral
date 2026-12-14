@@ -39,6 +39,13 @@ export const es = {
   statsBestTime: 'Mejor tiempo',
   statsBestMoves: 'Menos movimientos',
   statsScope: 'De este juego con las opciones de la partida actual.',
+  winnableOnly: 'Solo manos ganables',
+  winnableHelp:
+    'Cada mano nueva se verifica con un solver antes de repartirla. En Spider de 4 palos no es posible: esas manos son aleatorias.',
+  searchingWinnable: 'Buscando mano ganable…',
+  dealVerified: 'Mano verificada como ganable',
+  dealRandom: 'Mano aleatoria pura (sin verificar)',
+  verifiedBadge: 'ganable',
   language: 'Idioma',
   victoryTitle: '¡Victoria!',
   victoryBody: 'Resuelta en {moves} · {time}',

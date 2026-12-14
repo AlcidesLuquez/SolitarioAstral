@@ -16,6 +16,7 @@ import { createTranslator, type Locale, type MessageKey, type Translator } from 
 import { icon, type IconName } from './icons';
 import { attachInput } from './input';
 import { randomSeed } from './seed';
+import { SolverClient } from './solver-client';
 import { createSession, type Session, type SessionInit, type Step } from './session';
 import { optionFields } from './variant-options';
 import { parseSavedGame, type SavedGame } from '../pwa/saved-game';
@@ -37,6 +38,9 @@ import type { KeyValueStore } from '../pwa/storage';
 const KEY_GAME = 'game';
 const KEY_SETTINGS = 'settings';
 const KEY_STATS = 'stats';
+
+/** Tiempo máximo para encontrar una mano ganable; después se reparte una sin verificar. */
+const WINNABLE_TIME_LIMIT_MS = 6000;
 
 function sessionFor(variantId: string, init: SessionInit): Session {
   switch (variantId) {
@@ -74,6 +78,7 @@ export class App {
   private readonly root: HTMLElement;
   private readonly statusVariant = el('span', 'status__variant');
   private readonly statusSeed = el('span', 'status__seed');
+  private readonly statusBadge = el('span', 'status__badge');
   private readonly statusMoves = el('span', 'status__moves');
   private readonly controls = new Map<string, ControlButton>();
   private readonly sheet = el('dialog', 'sheet');
@@ -89,6 +94,12 @@ export class App {
   private recordedWin = false;
   private elapsedMs = 0;
   private runningSince: number | null = null;
+  /** La mano actual se verificó como ganable. */
+  private verified = false;
+  private readonly solver = new SolverClient();
+  /** Búsqueda de mano ganable en curso (el número invalida respuestas viejas). */
+  private searchToken = 0;
+  private searching = false;
 
   constructor(root: HTMLElement, store: KeyValueStore, detectedLocale: Locale) {
     this.root = root;
@@ -100,7 +111,7 @@ export class App {
     document.documentElement.lang = locale;
 
     const status = el('header', 'status');
-    status.append(this.statusVariant, this.statusSeed, this.statusMoves);
+    status.append(this.statusVariant, this.statusSeed, this.statusBadge, this.statusMoves);
     const boardHost = el('main', 'board-host');
     const nav = el('nav', 'controls');
     root.append(status, boardHost, nav, this.sheet, this.victory);
@@ -109,7 +120,7 @@ export class App {
     this.session = this.resumeOrStart(parseSavedGame(store.read(KEY_GAME)));
 
     this.addControl(nav, 'newGame', 'newGame', () => {
-      this.newGame(this.session.variantId, this.session.options, randomSeed());
+      this.startRandomGame(this.session.variantId, this.session.options);
     });
     this.addControl(nav, 'undo', 'undo', () => {
       this.step(this.session.undo());
@@ -161,6 +172,10 @@ export class App {
     this.updateTexts();
     this.board.render(this.session.state, this.session.layout, 'deal');
     this.updateStatus();
+    // Sin partida para retomar y con "solo ganables": se busca una mano verificada.
+    if (!this.session.restored && this.settings.winnableOnly) {
+      this.startRandomGame(this.session.variantId, this.session.options);
+    }
   }
 
   private addControl(nav: HTMLElement, id: string, iconName: IconName, onClick: () => void): void {
@@ -189,7 +204,12 @@ export class App {
   private updateStatus(): void {
     const state = this.session.state;
     this.statusVariant.textContent = this.tr.t(`variant.${this.session.variantId}` as MessageKey);
-    this.statusSeed.textContent = formatSeed(this.session.seed);
+    this.statusSeed.textContent = this.searching
+      ? this.tr.t('searchingWinnable')
+      : formatSeed(this.session.seed);
+    this.statusBadge.hidden = !this.verified || this.searching;
+    this.statusBadge.textContent = `✦ ${this.tr.t('verifiedBadge')}`;
+    this.statusBadge.title = this.tr.t('dealVerified');
     this.statusSeed.setAttribute(
       'aria-label',
       `${this.tr.t('seed')}: ${formatSeed(this.session.seed)}`,
@@ -217,6 +237,7 @@ export class App {
       if (session.restored && session.state.status === 'playing') {
         this.counted = saved.counted;
         this.recordedWin = saved.recordedWin;
+        this.verified = saved.verified;
         this.elapsedMs = saved.elapsedMs;
         return session;
       }
@@ -290,6 +311,7 @@ export class App {
       elapsedMs: this.currentElapsed(),
       counted: this.counted,
       recordedWin: this.recordedWin,
+      verified: this.verified,
     };
     this.store.write(KEY_GAME, saved);
   }
@@ -356,7 +378,30 @@ export class App {
     }
   }
 
-  newGame(variantId: string, options: unknown, seed: string): void {
+  /**
+   * Mano nueva al azar. Con "solo manos ganables" se le pide al solver (en el worker) una
+   * semilla verificada; mientras busca, la mesa actual sigue visible y jugable.
+   */
+  private startRandomGame(variantId: string, options: unknown): void {
+    if (!this.settings.winnableOnly) {
+      this.newGame(variantId, options, randomSeed());
+      return;
+    }
+    const token = ++this.searchToken;
+    this.searching = true;
+    this.updateStatus();
+    void this.solver.winnable(variantId, options, WINNABLE_TIME_LIMIT_MS).then((found) => {
+      if (token !== this.searchToken) return; // otra partida empezó mientras tanto
+      this.searching = false;
+      // Sin worker o sin resultado: mano aleatoria, marcada como no verificada.
+      this.newGame(variantId, options, found?.seed ?? randomSeed(), found?.verified ?? false);
+    });
+  }
+
+  newGame(variantId: string, options: unknown, seed: string, verified = false): void {
+    this.searchToken++;
+    this.searching = false;
+    this.verified = verified;
     this.flushPending();
     this.hideVictory();
     // Abandonar una partida empezada y sin ganar corta la racha.
@@ -404,7 +449,7 @@ export class App {
     const again = el('button', 'button button--primary', tr.t('startNew'));
     again.type = 'button';
     again.addEventListener('click', () => {
-      this.newGame(this.session.variantId, this.session.options, randomSeed());
+      this.startRandomGame(this.session.variantId, this.session.options);
     });
     const panel = el('div', 'victory__panel');
     panel.setAttribute('role', 'status');
@@ -520,9 +565,23 @@ export class App {
     start.type = 'button';
     start.addEventListener('click', () => {
       this.sheet.close();
-      this.newGame(draftVariant, draftOptions, randomSeed());
+      this.startRandomGame(draftVariant, draftOptions);
     });
     content.appendChild(start);
+
+    const winnable = this.segmented(
+      tr.t('winnableOnly'),
+      [
+        { value: 'on', label: tr.t('on') },
+        { value: 'off', label: tr.t('off') },
+      ],
+      this.settings.winnableOnly ? 'on' : 'off',
+      (value) => {
+        this.saveSettings({ winnableOnly: value === 'on' });
+      },
+    );
+    winnable.appendChild(el('p', 'field__hint', tr.t('winnableHelp')));
+    content.appendChild(winnable);
 
     content.appendChild(
       this.segmented(
@@ -559,7 +618,11 @@ export class App {
       );
     });
     seedRow.append(seedValue, copy);
-    seedField.append(seedRow, copyStatus);
+    seedField.append(
+      seedRow,
+      el('p', 'field__hint', tr.t(this.verified ? 'dealVerified' : 'dealRandom')),
+      copyStatus,
+    );
 
     const form = el('form', 'seed-row');
     const input = el('input', 'seed-input');

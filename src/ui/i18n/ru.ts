@@ -41,6 +41,13 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   statsBestTime: 'Лучшее время',
   statsBestMoves: 'Меньше всего ходов',
   statsScope: 'Для этой игры с настройками текущей партии.',
+  winnableOnly: 'Только решаемые расклады',
+  winnableHelp:
+    'Каждый новый расклад сначала проверяется решателем. В «Пауке» с 4 мастями это невозможно: такие расклады случайные.',
+  searchingWinnable: 'Ищем решаемый расклад…',
+  dealVerified: 'Расклад проверен: решаемый',
+  dealRandom: 'Случайный расклад (без проверки)',
+  verifiedBadge: 'решаемый',
   language: 'Язык',
   victoryTitle: 'Победа!',
   victoryBody: 'Решено за {moves} · {time}',

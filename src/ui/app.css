@@ -47,6 +47,12 @@ body {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
 }
+.status__badge {
+  color: var(--accent-gold-bright);
+}
+.status__badge[hidden] {
+  display: none;
+}
 
 /* --- Mesa --- */
 .board-host {

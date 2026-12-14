@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 7** — PWA instalable y offline, con partida guardada y estadísticas. El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 8** — Modo "solo manos ganables" con solver en un Web Worker. El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -157,6 +157,42 @@ son Т/В/Д/К en lugar de A/J/Q/K.
   cambia en Opciones. Los textos están en `src/ui/i18n`, tipados.
 - **iOS**: `100dvh`, `safe-area-inset`, sin zoom por doble toque, sin rebote ni callout,
   objetivos táctiles de 44px y campos de 16px.
+
+## Solver y "solo manos ganables"
+
+- **Motor** (`src/engine/solver`, puro):
+  - Búsqueda best-first con estados ya vistos descartados por una clave canónica: columnas,
+    celdas y fundaciones equivalentes se ordenan.
+  - Heurística: cartas en la fundación, cartas tapadas, lugares libres, cartas bien apoyadas y
+    qué tan tapada está la próxima carta de cada fundación.
+  - No mide tiempo: avanza con `step(n)` y tiene un límite de nodos.
+  - El solver ve las cartas boca abajo: "ganable" significa ganable conociendo todas las cartas,
+    que es el criterio habitual.
+- **Sucesores por variante** (`successors.ts`):
+  - Podas clásicas: no mover una escalera que ya está bien apoyada, ni una columna entera a una
+    vacía.
+  - En Klondike, el mazo se comprime en macro-moves: robar hasta que una carta quede arriba y
+    jugarla.
+- **Cómo se verifica cada variante** (`plan.ts`):
+
+  | Variante       | Verificación                                            | Presupuesto              |
+  | -------------- | ------------------------------------------------------- | ------------------------ |
+  | FreeCell       | búsqueda en el momento                                  | 20.000 nodos por semilla |
+  | Klondike       | búsqueda en el momento                                  | 4.000 nodos por semilla  |
+  | Spider 1 palo  | búsqueda en el momento                                  | 20.000 nodos por semilla |
+  | Spider 2 palos | lista de semillas pre-verificadas (`verified-seeds.ts`) | —                        |
+  | Spider 4 palos | no se verifica (el solver no las resuelve a tiempo)     | —                        |
+
+- **UI**:
+  - `src/ui/solver.worker.ts` corre las búsquedas fuera del hilo de la interfaz, con un límite
+    de 6 s.
+  - Mientras busca, la mesa sigue jugable y la barra dice "Buscando mano ganable…".
+  - Una mano verificada muestra "✦ ganable" en la barra. En Opciones se lee "Mano verificada
+    como ganable" o "Mano aleatoria pura (sin verificar)".
+  - Si no se encuentra a tiempo, se reparte una mano aleatoria marcada como no verificada.
+- **Semillas de Spider 2 palos**: se regeneran con
+  `FIND_SEEDS=80 npx vitest run find-winnable-seeds`, que tarda varios minutos. La salida se
+  pega en `verified-seeds.ts`.
 
 ## PWA y persistencia (`src/pwa`)
 
