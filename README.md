@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 0** — esqueleto y tooling. El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 1** — núcleo del motor. El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -38,6 +38,30 @@ src/ui                renderer, interacción y controles
 src/pwa               manifest, service worker y persistencia
 tests/                tests del motor, espejando src/engine
 ```
+
+## Idiomas
+
+Toda la app tiene que estar en **español** y en **ruso**. Para eso, el motor no contiene textos
+para el usuario: los errores y estados se devuelven como códigos (`illegal-move`,
+`invalid-value`…) y la UI los traduce con diccionarios tipados (llegan en la Fase 4).
+
+## Motor (`src/engine/core`)
+
+- **Semillas**: 10 símbolos en base32 de Crockford (50 bits), mostradas como `ABCDE-FGHJK`. Al
+  tipearlas no importan las mayúsculas ni los guiones, e `I`/`L`→`1` y `O`→`0`. La UI genera los
+  bytes con `crypto.getRandomValues` y el motor los convierte con `seedFromBytes`.
+- **PRNG**: sfc32, con el estado inicial derivado de la semilla con el hash cyrb128. Un test fija
+  un vector de referencia calculado con una implementación independiente: si cambia el
+  algoritmo, las semillas viejas dejarían de reproducir las mismas manos.
+- **Mezcla**: Fisher-Yates con enteros sin sesgo (muestreo por rechazo, no
+  `Math.floor(rng() * n)`). Hay tests chi-cuadrado de uniformidad.
+- **Misma semilla + misma variante + mismas opciones = mismo reparto.**
+- **Historial**: estados inmutables con deshacer/rehacer sin límite. Un move nuevo descarta la
+  rama de rehacer.
+- **Variantes**: cada una implementa `VariantRules<TOptions, TMove>` y se registra con
+  `createRegistry`. `play()` valida el move y lo registra en el historial; un move ilegal no
+  cambia nada.
+- **Notación para tests**: `AH`, `10S`/`TS`, `#7C` (boca abajo), `KH.1` (segunda copia).
 
 ## Decisiones de tooling
 
