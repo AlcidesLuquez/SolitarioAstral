@@ -8,6 +8,8 @@ import {
   klondikeRules,
   parseSeed,
   spiderRules,
+  yukonRules,
+  scorpionRules,
   variantRegistry,
 } from '../engine';
 import { LOCALES } from '../design/labels';
@@ -45,6 +47,13 @@ import { moonIcon } from './moon-icon';
 import { brokenRule, challengeById, type Challenge } from '../pwa/challenges';
 import { score } from '../pwa/score';
 import { addBest, addChallenge, parseRecords, type Records } from '../pwa/records';
+import {
+  completePathLevel,
+  FOREST_PATH,
+  isLevelOpen,
+  parsePathProgress,
+  type PathProgress,
+} from '../pwa/forest-path';
 import { collectionField, collectionItemName } from './collection-view';
 import {
   BACKS,
@@ -94,6 +103,7 @@ const KEY_STATS = 'stats';
 const KEY_PROGRESS = 'progress';
 const KEY_DAILY = 'daily';
 const KEY_RECORDS = 'records';
+const KEY_PATH = 'path';
 
 /** Tiempo máximo para encontrar una mano ganable; después se reparte una sin verificar. */
 const WINNABLE_TIME_LIMIT_MS = 6000;
@@ -109,6 +119,10 @@ function sessionFor(variantId: string, init: SessionInit): Session {
       return createSession(freeCellRules, init);
     case 'spider':
       return createSession(spiderRules, init);
+    case 'yukon':
+      return createSession(yukonRules, init);
+    case 'scorpion':
+      return createSession(scorpionRules, init);
     case 'klondike':
     default:
       return createSession(klondikeRules, init);
@@ -183,10 +197,17 @@ export class App {
   private dailyLog: DailyLog;
   /** Récords por juego y desafíos superados (v2). */
   private records: Records;
+  /** Tramos superados del camino del bosque (v2). */
+  private pathProgress: PathProgress;
   /** Regla del desafío ya rota en esta partida (se avisa una sola vez). */
   private challengeBroken = false;
   /** Resultado de la última victoria, para el panel: puntaje, récord y desafío. */
-  private lastResult: { score: number; record: boolean; challenge: boolean } | null = null;
+  private lastResult: {
+    score: number;
+    record: boolean;
+    challenge: boolean;
+    path: boolean;
+  } | null = null;
   /** Modo de la partida en curso: normal, del día, desafío o camino. */
   private mode: GameMode = NORMAL_MODE;
   /** Deshacer y pistas de la partida actual (para los logros). */
@@ -222,6 +243,7 @@ export class App {
     this.progress = parseProgress(store.read(KEY_PROGRESS));
     this.dailyLog = parseDailyLog(store.read(KEY_DAILY));
     this.records = parseRecords(store.read(KEY_RECORDS));
+    this.pathProgress = parsePathProgress(store.read(KEY_PATH));
     const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
@@ -440,7 +462,15 @@ export class App {
       const passed = challenge !== null && !this.checkChallenge(true);
       this.records = challenge && passed ? addChallenge(records, challenge.id, best) : records;
       this.store.write(KEY_RECORDS, this.records);
-      this.lastResult = { score: points, record: isRecord, challenge: passed };
+      this.lastResult = { score: points, record: isRecord, challenge: passed, path: false };
+      if (this.mode.kind === 'path') {
+        this.pathProgress = completePathLevel(this.pathProgress, this.mode.level, {
+          moves: record.moves,
+          timeMs: record.timeMs,
+        });
+        this.store.write(KEY_PATH, this.pathProgress);
+        this.lastResult = { ...this.lastResult, path: true };
+      }
     }
     if (this.mode.kind === 'daily') {
       const key = this.mode.moon ? MOON_HAND_KEY : record.variant;
@@ -528,6 +558,7 @@ export class App {
         formatDay: (day) => formatDay(day, tr.locale),
         daily: { today: localDay(new Date()), log: this.dailyLog },
         records: this.records,
+        path: this.pathProgress,
       },
       {
         continueGame: () => {
@@ -544,6 +575,11 @@ export class App {
           this.startDaily(variantId);
         },
         shareDaily: (variantId, day) => this.shareDaily(variantId, day),
+        playPath: (level) => {
+          this.cover.close();
+          this.announceStartupUnlocks();
+          this.startPathLevel(level);
+        },
         playChallenge: (id) => {
           this.cover.close();
           this.announceStartupUnlocks();
@@ -608,9 +644,11 @@ export class App {
       ? this.tr.t('searchingWinnable')
       : this.mode.kind === 'daily'
         ? `${formatSeed(this.session.seed)} · ${this.tr.t('dailyBadge')}`
-        : this.mode.kind === 'challenge'
-          ? `${formatSeed(this.session.seed)} · ${this.tr.t(this.challengeBroken ? 'challengeBadgeBroken' : 'challengeBadge')}`
-          : formatSeed(this.session.seed);
+        : this.mode.kind === 'path'
+          ? this.tr.t('pathBadge', { n: String(this.mode.level + 1) })
+          : this.mode.kind === 'challenge'
+            ? `${formatSeed(this.session.seed)} · ${this.tr.t(this.challengeBroken ? 'challengeBadgeBroken' : 'challengeBadge')}`
+            : formatSeed(this.session.seed);
     this.statusBadge.hidden = !this.verified || this.searching;
     this.statusBadge.textContent = `✦ ${this.tr.t('verifiedBadge')}`;
     this.statusBadge.title = this.tr.t('dealVerified');
@@ -936,6 +974,13 @@ export class App {
     });
   }
 
+  /** Juega un tramo del camino del bosque (su semilla curada, ya verificada). */
+  private startPathLevel(level: number): void {
+    const spec = FOREST_PATH[level];
+    if (!spec || spec.seed === '' || !isLevelOpen(this.pathProgress, level)) return;
+    this.newGame(spec.variant, spec.options, spec.seed, true, { kind: 'path', level });
+  }
+
   /** Empieza un intento de un desafío (siempre con una mano verificada, si el solver la encuentra). */
   private startChallenge(id: string): void {
     const challenge = challengeById(id);
@@ -948,6 +993,15 @@ export class App {
     if (this.mode.kind === 'challenge') {
       this.startChallenge(this.mode.id); // otro intento del mismo desafío
       return;
+    }
+    if (this.mode.kind === 'path') {
+      // Tramo ganado: el siguiente; si no, la misma mano otra vez.
+      const won = this.session.state.status === 'won';
+      const next = won ? this.mode.level + 1 : this.mode.level;
+      if (next < FOREST_PATH.length) {
+        this.startPathLevel(next);
+        return;
+      }
     }
     const id = this.session.variantId;
     const options =
@@ -1079,7 +1133,9 @@ export class App {
       this.updateStats(recordLoss);
       abandonedUnlocks = this.finishGame(false);
     }
-    this.verified = verified;
+    // Las manos de desafíos y del camino vienen verificadas, pero cuentan como partidas normales
+    // (no de práctica): tienen su propia marca en la barra.
+    this.verified = verified && mode.kind === 'normal';
     this.undos = 0;
     this.hints = 0;
     this.challengeBroken = false;
@@ -1211,6 +1267,7 @@ export class App {
             tr.t('scoreLine', { n: String(result.score) }),
             result.record ? tr.t('newRecord') : '',
             result.challenge ? tr.t('challengePassed') : '',
+            result.path ? tr.t('pathLevelPassed') : '',
           ]
             .filter(Boolean)
             .join(' · '),

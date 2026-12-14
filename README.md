@@ -1,6 +1,7 @@
 # Cartas con Diana ♥
 
-Solitario astral y natural para jugar en el iPhone: **Klondike**, **Spider** y **FreeCell**,
+Solitario astral y natural para jugar en el iPhone: **Klondike**, **Spider**, **FreeCell**,
+**Yukon** y **Scorpion**,
 con cartas dibujadas a mano en SVG (motivos de hojas, runas y constelaciones), en español y en
 ruso.
 
@@ -25,14 +26,18 @@ saber si el reparto es justo. Este juego es lo contrario:
 
 ## Qué tiene
 
-- Klondike (robar de a 1 o de a 3, vueltas al mazo configurables), Spider (1, 2 o 4 palos) y
-  FreeCell (de 0 a 4 celdas libres).
+- Klondike (robar de a 1 o de a 3, vueltas al mazo configurables), Spider (1, 2 o 4 palos),
+  FreeCell (de 0 a 4 celdas libres), Yukon (clásico o por palo, la variante rusa) y Scorpion.
+- Progreso (2.0): logros que encienden constelaciones en el cielo de la mesa, mano del día con
+  calendario lunar, luna y estaciones en la mesa, reversos, mesas y orlas para coleccionar,
+  desafíos con reglas, puntaje y récords, y el camino del bosque (manos elegidas de antemano,
+  cada vez más difíciles).
 - Tocar una carta la manda al mejor lugar; también se puede arrastrar. Deshacer y rehacer sin
   límite.
 - Pistas, botón para completar cuando ya no queda nada por decidir, reloj, sonidos suaves e
   índices grandes (todo opcional).
-- Portada al abrir: continuar la partida, empezar otra (Klondike, Spider o FreeCell), Opciones
-  o Estadísticas.
+- Portada al abrir: continuar la partida, empezar otra, la mano del día, el camino del bosque,
+  los desafíos, los logros, Opciones o Estadísticas.
 - Estadísticas por juego: partidas, victorias, rachas, mejor tiempo y horas jugadas.
 - Español y ruso (índices Т/В/Д/К), elegido según el idioma del dispositivo y cambiable a mano.
 - En la compu, se juega también con teclado: flechas, Enter, Espacio, Esc y H para la pista.

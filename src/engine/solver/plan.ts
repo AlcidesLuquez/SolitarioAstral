@@ -11,6 +11,10 @@ import type { KlondikeState } from '../variants/klondike/rules';
 import { klondikeRules } from '../variants/klondike/rules';
 import type { SpiderState } from '../variants/spider/rules';
 import { spiderRules } from '../variants/spider/rules';
+import type { ScorpionState } from '../variants/scorpion/rules';
+import { scorpionRules } from '../variants/scorpion/rules';
+import type { YukonState } from '../variants/yukon/rules';
+import { yukonRules } from '../variants/yukon/rules';
 import { createSearch, type Search } from './solve';
 import { freeCellSuccessors, klondikeSuccessors, spiderSuccessors } from './successors';
 import { VERIFIED_SPIDER_2_SUITS } from './verified-seeds';
@@ -37,6 +41,9 @@ export function verificationPlan(state: GameState): VerificationPlan {
       }
       return { kind: 'none' };
     }
+    case 'yukon':
+    case 'scorpion':
+      return { kind: 'search', maxNodesPerSeed: 20_000 };
     default:
       return { kind: 'none' };
   }
@@ -61,6 +68,11 @@ export function searchFor(state: GameState, maxNodes: number): Search | null {
         maxNodes,
         successors: spiderSuccessors,
       });
+    // Sin sucesores podados: todos los moves legales (el solver los ordena por heurística).
+    case 'yukon':
+      return createSearch(yukonRules, state as YukonState, { maxNodes });
+    case 'scorpion':
+      return createSearch(scorpionRules, state as ScorpionState, { maxNodes });
     default:
       return null;
   }

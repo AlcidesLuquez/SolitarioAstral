@@ -65,6 +65,28 @@ const SPIDER_FIELDS: readonly OptionField[] = [
   },
 ];
 
+const YUKON_FIELDS: readonly OptionField[] = [
+  {
+    key: 'building',
+    label: (tr) => tr.t('building'),
+    choices: [
+      { value: 'alternate', label: (tr) => tr.t('buildingAlternate') },
+      { value: 'suit', label: (tr) => tr.t('buildingSuit') },
+    ],
+  },
+];
+
+const SCORPION_FIELDS: readonly OptionField[] = [
+  {
+    key: 'emptyColumn',
+    label: (tr) => tr.t('emptyColumn'),
+    choices: [
+      { value: 'king', label: (tr) => tr.t('emptyColumnKing') },
+      { value: 'any', label: (tr) => tr.t('emptyColumnAny') },
+    ],
+  },
+];
+
 export function optionFields(variantId: string): readonly OptionField[] {
   switch (variantId) {
     case 'klondike':
@@ -73,6 +95,10 @@ export function optionFields(variantId: string): readonly OptionField[] {
       return FREECELL_FIELDS;
     case 'spider':
       return SPIDER_FIELDS;
+    case 'yukon':
+      return YUKON_FIELDS;
+    case 'scorpion':
+      return SCORPION_FIELDS;
     default:
       return [];
   }

@@ -144,6 +144,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     secret: false,
     check: ({ stats }) => sumStats(stats, 'won', { practice: true }) > 0,
   },
+  { id: 'first-yukon', constellation: 'seed', secret: false, check: wonIn('yukon') },
+  { id: 'first-scorpion', constellation: 'seed', secret: false, check: wonIn('scorpion') },
 
   // La raíz: constancia.
   {

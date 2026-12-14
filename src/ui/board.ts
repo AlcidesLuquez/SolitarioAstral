@@ -515,44 +515,40 @@ export class Board {
     }
   }
 
-  /** Victoria: las cartas se elevan y forman una constelación (una estrella de cinco puntas). */
-  celebrate(): Promise<void> {
+  /**
+   * Victoria: las cartas se elevan y forman una figura que cambia según la ocasión (la estrella
+   * de cinco puntas de siempre, un corazón, una luna creciente, una ola de aurora o una lluvia
+   * de estrellas).
+   */
+  celebrate(shape: CelebrationShape = 'star'): Promise<void> {
     const motion = this.motion();
     const geometry = this.geometry;
     if (!geometry || motion.slow === 0) return Promise.resolve();
     const w = this.element.clientWidth;
     const h = this.element.clientHeight;
-    // La estrella ocupa el área libre sobre el panel de victoria (que va abajo).
+    // La figura ocupa el área libre sobre el panel de victoria (que va abajo).
     const freeHeight = Math.max(h * 0.5, h - VICTORY_PANEL_RESERVE);
     const cx = w / 2;
     const cy = freeHeight * 0.52;
     const radius = Math.min(w * 0.38, freeHeight * 0.46);
-    // Vértices de una estrella de cinco puntas recorrida como pentagrama.
-    const vertices = [0, 2, 4, 1, 3, 0].map((k) => {
-      const angle = -Math.PI / 2 + (k * 2 * Math.PI) / 5;
-      return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
-    });
     const els = [...this.cardEls.values()];
-    // Cartas chicas en proporción a la estrella, para que se lea la figura.
+    // Cartas chicas en proporción a la figura, para que se lea.
     const scale = Math.min(0.5, (radius * 0.16) / geometry.cardW);
-    const points = els.map((_, i) => {
-      const t = (i / els.length) * 5;
-      const seg = Math.floor(t);
-      const f = t - seg;
-      const a = vertices[seg] ?? { x: cx, y: cy };
-      const b = vertices[seg + 1] ?? a;
-      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
-    });
+    const { trace, outline } = celebrationPath(shape, cx, cy, radius, w, freeHeight);
+    const points = els.map((_, i) => trace(i / els.length, i));
+    const vertices = outline;
 
     const lines = document.createElementNS(SVG_NS, 'svg');
     lines.setAttribute('class', 'victory-lines');
     lines.setAttribute('viewBox', `0 0 ${String(w)} ${String(h)}`);
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute(
-      'd',
-      `M${vertices.map((v) => `${v.x.toFixed(1)} ${v.y.toFixed(1)}`).join(' L')}`,
-    );
-    lines.appendChild(path);
+    if (vertices.length > 1) {
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute(
+        'd',
+        `M${vertices.map((v) => `${v.x.toFixed(1)} ${v.y.toFixed(1)}`).join(' L')}`,
+      );
+      lines.appendChild(path);
+    }
     this.highlightLayer.replaceChildren(lines);
 
     const animations = els.map((el, i) => {
@@ -588,6 +584,98 @@ export class Board {
     for (const el of this.cardEls.values()) {
       for (const anim of el.wrap.getAnimations()) anim.cancel();
       el.wrap.style.zIndex = String(el.z);
+    }
+  }
+}
+
+export type CelebrationShape = 'star' | 'heart' | 'moon' | 'aurora' | 'starfall';
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Figura de la celebración: `trace(t, i)` da el lugar de la carta i (t en [0, 1)) y `outline`
+ * la línea que se dibuja debajo (vacía si no hay).
+ */
+export function celebrationPath(
+  shape: CelebrationShape,
+  cx: number,
+  cy: number,
+  radius: number,
+  width: number,
+  height: number,
+): { trace: (t: number, i: number) => Point; outline: Point[] } {
+  const sample = (f: (t: number) => Point, n = 96): Point[] =>
+    Array.from({ length: n + 1 }, (_, k) => f(k / n));
+  switch (shape) {
+    case 'heart': {
+      // Curva clásica del corazón, escalada al radio.
+      const f = (t: number): Point => {
+        const a = t * 2 * Math.PI;
+        const x = 16 * Math.sin(a) ** 3;
+        const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+        return { x: cx + (x / 17) * radius, y: cy - (y / 17) * radius };
+      };
+      return { trace: (t) => f(t), outline: sample(f) };
+    }
+    case 'moon': {
+      // Luna creciente: arco exterior y arco interior, recorridos como un contorno.
+      const f = (t: number): Point => {
+        if (t < 0.5) {
+          const a = Math.PI / 2 + (t / 0.5) * Math.PI;
+          return { x: cx + radius * Math.cos(a), y: cy - radius * Math.sin(a) };
+        }
+        const a = (3 * Math.PI) / 2 - ((t - 0.5) / 0.5) * Math.PI;
+        return {
+          x: cx - radius * 0.35 + radius * 0.75 * Math.cos(a),
+          y: cy - radius * Math.sin(a),
+        };
+      };
+      return { trace: (t) => f(t), outline: sample(f) };
+    }
+    case 'aurora': {
+      // Tres ondas horizontales.
+      const band = (t: number, row: number): Point => ({
+        x: width * 0.08 + t * width * 0.84,
+        y: cy + (row - 1) * radius * 0.42 + Math.sin(t * 4 * Math.PI + row) * radius * 0.18,
+      });
+      return {
+        trace: (t, i) => band((t * 3) % 1, i % 3),
+        outline: sample((t) => band(t, 1)),
+      };
+    }
+    case 'starfall': {
+      // Estrellas fugaces: diagonales paralelas repartidas en la mitad de arriba.
+      return {
+        trace: (_t, i) => {
+          const lane = i % 7;
+          const along = ((i * 0.618) % 1) * 0.9;
+          const x0 = width * (0.05 + lane * 0.14);
+          return {
+            x: x0 + along * radius * 0.9,
+            y: height * 0.1 + along * radius * 1.1 + lane * 6,
+          };
+        },
+        outline: [],
+      };
+    }
+    case 'star': {
+      // Vértices de una estrella de cinco puntas recorrida como pentagrama.
+      const vertices = [0, 2, 4, 1, 3, 0].map((k) => {
+        const angle = -Math.PI / 2 + (k * 2 * Math.PI) / 5;
+        return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
+      });
+      const trace = (t: number): Point => {
+        const u = t * 5;
+        const seg = Math.floor(u);
+        const f = u - seg;
+        const a = vertices[seg] ?? { x: cx, y: cy };
+        const b = vertices[seg + 1] ?? a;
+        return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+      };
+      return { trace, outline: vertices };
     }
   }
 }

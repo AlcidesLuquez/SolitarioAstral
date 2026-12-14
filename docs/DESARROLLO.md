@@ -134,6 +134,25 @@ son Т/В/Д/К en lugar de A/J/Q/K.
   - Una escalera K→A del mismo palo se retira sola a la fundación, también al repartir.
 - **Desempate al tocar**: entre columnas se prefiere la del mismo palo.
 
+### Yukon (`src/engine/variants/yukon`, v2)
+
+- **Opciones**: `{ building: 'alternate' | 'suit' }`: color alternado (clásico) o mismo palo (la
+  variante rusa).
+- **Reparto**: 7 columnas; la columna i tiene i cartas boca abajo y 5 boca arriba (la primera,
+  una sola). Sin mazo.
+- **Reglas**: cualquier carta boca arriba se mueve con todas las que tiene encima, aunque no
+  estén en escalera. Columna vacía: solo un Rey. Fundaciones de a una carta.
+- Subidas automáticas: la regla de seguridad de siempre con color alternado; por palo, toda
+  carta que puede subir es segura.
+
+### Scorpion (`src/engine/variants/scorpion`, v2)
+
+- **Opciones**: `{ emptyColumn: 'king' | 'any' }`.
+- **Reparto**: 7 columnas de 7 (en las 4 primeras, 3 boca abajo) y 3 cartas de reserva que se
+  reparten una vez sobre las 3 primeras columnas.
+- **Reglas**: como Yukon, pero sobre el mismo palo. Una escalera Rey→As del mismo palo sube sola
+  a una fundación dentro de `apply` (como en Spider); se gana con las cuatro.
+
 ## Progreso y logros (v2, `src/pwa/progress.ts` y `achievements.ts`)
 
 - **Registro** (`progress`): las últimas 30 partidas ganadas o abandonadas, con juego, opciones,
@@ -257,6 +276,8 @@ manos que el solver verificó como ganables, y sus estadísticas se llevan apart
   | Spider 1 palo  | búsqueda en el momento                                  | 20.000 nodos por semilla |
   | Spider 2 palos | lista de semillas pre-verificadas (`verified-seeds.ts`) | —                        |
   | Spider 4 palos | no se verifica (el solver no las resuelve a tiempo)     | —                        |
+  | Yukon          | búsqueda en el momento (todos los moves legales)        | 20.000 nodos por semilla |
+  | Scorpion       | búsqueda en el momento (todos los moves legales)        | 20.000 nodos por semilla |
 
 - **UI**:
   - `src/ui/solver.worker.ts` corre las búsquedas fuera del hilo de la interfaz, con un límite
@@ -364,6 +385,17 @@ reglas y consejos.
   victoria.
 - `src/pwa/records.ts` (clave `records`): mejor puntaje por juego y desafíos superados. La
   portada los muestra en "Desafíos".
+
+### Camino del bosque (v2)
+
+- `src/pwa/forest-path.ts`: 15 tramos (bosque, montaña y cielo) con juego, opciones y una
+  semilla fija. Las semillas salen de `tests/tools/curate-forest-path.test.ts`, que mide los
+  nodos que necesita el solver para ganar cada mano y elige más difíciles a medida que el mismo
+  juego se repite. Para regenerarlas:
+  `CURATE_PATH=1 CURATE_LEVELS=0-4 npx vitest run curate-forest-path` (se puede partir en rangos
+  y correr en paralelo) y copiar `PATH_SEEDS` al archivo.
+- Progreso en la clave `path`. Cada tramo ganado abre el siguiente; "Nueva" lleva al próximo.
+  El mapa (`src/ui/path-view.ts`) es un SVG con un círculo por tramo.
 
 ### Pantalla de inicio de iOS
 

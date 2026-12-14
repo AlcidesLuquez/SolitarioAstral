@@ -18,7 +18,9 @@ export interface HelpText {
   readonly controlsHeading: string;
   readonly controls: readonly string[];
   readonly gotIt: string;
-  readonly variants: Readonly<Record<'klondike' | 'spider' | 'freecell', VariantHelp>>;
+  readonly variants: Readonly<
+    Record<'klondike' | 'spider' | 'freecell' | 'yukon' | 'scorpion', VariantHelp>
+  >;
 }
 
 const es: HelpText = {
@@ -82,6 +84,34 @@ const es: HelpText = {
         'Prioridad: dar vuelta las cartas tapadas y vaciar columnas.',
         'Antes de repartir, ordená todo lo posible: el reparto tapa cada columna.',
         'Para aprender, empezá con 1 palo.',
+      ],
+    },
+    yukon: {
+      goal: 'Subir las 52 cartas a las 4 fundaciones, una por palo, del As al Rey. No hay mazo: todo está en la mesa.',
+      rules: [
+        'Una carta va sobre otra de un valor más alto y de color contrario (o del mismo palo, con la opción "Por palo").',
+        'Cualquier carta boca arriba se mueve junto con todas las que tiene encima, aunque no estén en orden.',
+        'En una columna vacía solo puede ir un Rey (con lo que tenga encima).',
+        'Cuando una carta boca abajo queda libre, se da vuelta.',
+      ],
+      tips: [
+        'Prioridad: destapar las cartas boca abajo de las columnas largas.',
+        'Mover grupos desordenados está permitido: usalo para llegar a la carta que necesitás.',
+        'Guardá las columnas vacías para los Reyes que tapan más cartas.',
+      ],
+    },
+    scorpion: {
+      goal: 'Armar 4 escaleras completas del mismo palo, del Rey al As. Cada escalera completa sube sola.',
+      rules: [
+        'Una carta va sobre otra del mismo palo y un valor más alto: un 6 de corazones sobre el 7 de corazones.',
+        'Cualquier carta boca arriba se mueve junto con todas las que tiene encima, aunque no estén en orden.',
+        'En una columna vacía solo puede ir un Rey (o cualquier carta, con la opción).',
+        'Las 3 cartas de reserva se reparten una vez, tocando el mazo, sobre las 3 primeras columnas.',
+      ],
+      tips: [
+        'Destapá primero las 4 columnas de la izquierda, que tienen cartas boca abajo.',
+        'No repartas la reserva demasiado pronto: tapa cartas que tal vez necesites.',
+        'Un Rey en una columna vacía es la base de una escalera: elegí bien cuál.',
       ],
     },
   },
@@ -151,6 +181,34 @@ const ru: HelpText = {
         'Для начала играйте с 1 мастью.',
       ],
     },
+    yukon: {
+      goal: 'Собрать все 52 карты в 4 основания, по мастям, от туза до короля. Колоды нет: всё на столе.',
+      rules: [
+        'Карту кладут на карту на единицу старше другого цвета (или той же масти, с настройкой «По масти»).',
+        'Любую открытую карту можно переложить вместе со всеми картами над ней, даже если они не по порядку.',
+        'В пустой столбец можно положить только короля (вместе с картами над ним).',
+        'Когда закрытая карта освобождается, она открывается.',
+      ],
+      tips: [
+        'Главное — открывать закрытые карты в длинных столбцах.',
+        'Перекладывать неупорядоченные группы можно: так проще добраться до нужной карты.',
+        'Берегите пустые столбцы для королей, которые закрывают больше карт.',
+      ],
+    },
+    scorpion: {
+      goal: 'Собрать 4 полные последовательности одной масти, от короля до туза. Готовая последовательность уходит сама.',
+      rules: [
+        'Карту кладут на карту той же масти на единицу старше: шестёрку червей на семёрку червей.',
+        'Любую открытую карту можно переложить вместе со всеми картами над ней, даже если они не по порядку.',
+        'В пустой столбец можно положить только короля (или любую карту, с настройкой).',
+        '3 карты запаса сдаются один раз, нажатием на колоду, на 3 первых столбца.',
+      ],
+      tips: [
+        'Сначала открывайте 4 левых столбца, где есть закрытые карты.',
+        'Не сдавайте запас слишком рано: он закрывает карты, которые могут понадобиться.',
+        'Король в пустом столбце — основа последовательности: выбирайте его с умом.',
+      ],
+    },
   },
 };
 
@@ -158,7 +216,14 @@ export const HELP: Readonly<Record<Locale, HelpText>> = { es, ru };
 
 export function helpFor(locale: Locale, variant: string): VariantHelp | null {
   const variants = HELP[locale].variants;
-  return variant === 'klondike' || variant === 'spider' || variant === 'freecell'
-    ? variants[variant]
-    : null;
+  switch (variant) {
+    case 'klondike':
+    case 'spider':
+    case 'freecell':
+    case 'yukon':
+    case 'scorpion':
+      return variants[variant];
+    default:
+      return null;
+  }
 }

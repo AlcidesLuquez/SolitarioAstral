@@ -44,15 +44,19 @@ export const SHAPES: Readonly<Record<ConstellationId, ConstellationShape>> = {
   // Semilla abajo, tallo y dos hojas.
   seed: {
     stars: [
-      [50, 58],
-      [50, 36],
-      [30, 18],
-      [70, 14],
+      [50, 60],
+      [50, 40],
+      [30, 20],
+      [70, 16],
+      [32, 46],
+      [68, 44],
     ],
     edges: [
       [0, 1],
       [1, 2],
       [1, 3],
+      [1, 4],
+      [1, 5],
     ],
   },
   // Raíces que se abren hacia abajo.

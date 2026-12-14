@@ -1478,3 +1478,94 @@ body {
 .victory__result {
   color: var(--accent-gold-bright);
 }
+
+/* ---------- Camino del bosque ---------- */
+.path {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+}
+.path__summary,
+.path__detail {
+  margin: 0;
+  text-align: center;
+}
+.path__detail {
+  min-height: 2.6em;
+  color: var(--text-on-table);
+  font-size: 0.85rem;
+}
+.path-map {
+  width: min(100%, 340px);
+  height: auto;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--night-deep) 0%, var(--night) 55%, #0f2a1c 100%);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 30%, transparent);
+}
+.path-map__star {
+  fill: var(--night-star);
+  opacity: 0.7;
+}
+.path-map__moon {
+  fill: var(--night-star);
+}
+.path-map__mountain {
+  fill: #1c2c48;
+}
+.path-map__snow {
+  fill: var(--night-star);
+  opacity: 0.6;
+}
+.path-map__forest {
+  fill: #0b1f15;
+}
+.path-map__trail {
+  fill: none;
+  stroke: var(--accent-gold);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.7;
+}
+.path-map__hit {
+  fill: transparent;
+}
+.path-map__node {
+  cursor: pointer;
+  outline: none;
+}
+.path-map__dot {
+  fill: var(--night-deep);
+  stroke: var(--text-on-table-muted);
+  stroke-width: 0.8;
+}
+.path-map__num {
+  font-size: 5px;
+  font-family: var(--font-ui);
+  fill: var(--text-on-table-muted);
+  pointer-events: none;
+}
+.path-map__node.is-open .path-map__dot {
+  stroke: var(--accent-gold-bright);
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 2px var(--accent-gold-bright));
+}
+.path-map__node.is-open .path-map__num {
+  fill: var(--night-star);
+}
+.path-map__node.is-done .path-map__dot {
+  fill: var(--accent-gold);
+  stroke: var(--accent-gold-bright);
+}
+.path-map__node.is-done .path-map__num {
+  fill: var(--night-deep);
+  font-weight: 700;
+}
+.path-map__node.is-locked {
+  cursor: default;
+  opacity: 0.55;
+}
+.path-map__node:focus-visible .path-map__dot {
+  stroke: var(--night-star);
+  stroke-width: 1.6;
+}
