@@ -1,7 +1,7 @@
 # Plan de la versión 2.0: gamificación
 
 Rama `v2.0`. Se trabaja **una fase por vez**: cada una termina con check, build, docs y commit, y
-se espera el visto bueno antes de seguir. `main` sigue siendo la versión publicada (1.x) hasta
+se espera el visto bueno antes de seguir (desde la fase 3, el usuario pidió avanzar todas seguidas). `main` sigue siendo la versión publicada (1.x) hasta
 que la 2.0 esté completa.
 
 Principios que no cambian:

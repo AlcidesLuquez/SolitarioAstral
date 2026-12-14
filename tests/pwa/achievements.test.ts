@@ -43,6 +43,7 @@ const ctx = (over: Partial<AchievementContext> = {}): AchievementContext => ({
   stats: {},
   journal: [],
   live: null,
+  daily: {},
   ...over,
 });
 
@@ -181,5 +182,22 @@ describe('El Corazón de Diana', () => {
     expect(evaluate(ctx({ live: { undos: 0, hints: 1 } }))).toContain('heart-hint');
     expect(evaluate(ctx({ journal: [record({ won: false, hints: 2 })] }))).toContain('heart-hint');
     expect(evaluate(ctx({ live: { undos: 0, hints: 0 } }))).not.toContain('heart-undo');
+  });
+});
+
+describe('La Luna (mano del día)', () => {
+  it('primera mano, rachas y lunas especiales', () => {
+    const played = { won: false, moves: 3, timeMs: 1000 };
+    const daily: Record<string, Record<string, typeof played>> = {};
+    for (let d = 1; d <= 7; d++) daily[`2024-01-0${String(d)}`] = { klondike: played };
+    const got = evaluate(ctx({ daily }));
+    expect(got).toEqual(expect.arrayContaining(['daily-first', 'daily-streak-7']));
+    expect(got).not.toContain('daily-streak-30');
+    expect(got).not.toContain('daily-full-moon');
+    // 25/1/2024 fue luna llena y 11/1/2024, luna nueva.
+    const full = { '2024-01-25': { spider: { won: true, moves: 200, timeMs: 1 } } };
+    expect(evaluate(ctx({ daily: full }))).toContain('daily-full-moon');
+    const fresh = { '2024-01-11': { spider: { won: true, moves: 200, timeMs: 1 } } };
+    expect(evaluate(ctx({ daily: fresh }))).toContain('daily-new-moon');
   });
 });

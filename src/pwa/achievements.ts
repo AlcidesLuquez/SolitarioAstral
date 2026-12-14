@@ -3,6 +3,8 @@
  * partida recién terminada (si la hay), las estadísticas y el registro de partidas.
  * Los acumulativos se pueden cumplir sin partida (al abrir la app con progreso de la 1.x).
  */
+import { longestStreak, type DailyLog } from './daily';
+import { specialMoonDay } from './moon';
 import type { GameRecord } from './progress';
 import type { StatsTable } from './stats';
 import { isRecord } from './storage';
@@ -12,7 +14,7 @@ import { isRecord } from './storage';
  * Constelaciones: el orden es el del cielo. El Corazón (de Diana) es la primera y la más fácil:
  * está pensada para completarse jugando normal, antes que las demás.
  */
-export const CONSTELLATIONS = ['heart', 'seed', 'root', 'branch', 'moon'] as const;
+export const CONSTELLATIONS = ['heart', 'seed', 'root', 'branch', 'moon', 'owl'] as const;
 export type ConstellationId = (typeof CONSTELLATIONS)[number];
 
 export interface AchievementContext {
@@ -22,6 +24,8 @@ export interface AchievementContext {
   readonly journal: readonly GameRecord[];
   /** Deshacer y pistas de la partida en curso (para avisar en el momento, sin esperar al final). */
   readonly live: { readonly undos: number; readonly hints: number } | null;
+  /** Manos del día jugadas. */
+  readonly daily: DailyLog;
 }
 
 export interface Achievement {
@@ -56,6 +60,13 @@ function bestStreak(stats: StatsTable): number {
 
 function option(record: GameRecord, name: string): unknown {
   return isRecord(record.options) ? record.options[name] : undefined;
+}
+
+/** Alguna mano del día ganada en un día de luna llena (o nueva). */
+function wonDailyOn(daily: DailyLog, moon: 'full' | 'new'): boolean {
+  return Object.entries(daily).some(
+    ([day, games]) => specialMoonDay(day) === moon && Object.values(games).some((r) => r.won),
+  );
 }
 
 /** La partida recién terminada es una victoria que cumple `test`. */
@@ -218,10 +229,42 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     check: wonWith((r) => r.variant === 'freecell' && option(r, 'freeCells') === 0),
   },
 
-  // La luna: curiosidades (las secretas no dicen cómo se consiguen).
+  // La luna: la mano del día y el calendario lunar.
+  {
+    id: 'daily-first',
+    constellation: 'moon',
+    secret: false,
+    check: ({ daily }) => Object.keys(daily).length > 0,
+  },
+  {
+    id: 'daily-streak-7',
+    constellation: 'moon',
+    secret: false,
+    check: ({ daily }) => longestStreak(daily) >= 7,
+  },
+  {
+    id: 'daily-streak-30',
+    constellation: 'moon',
+    secret: false,
+    check: ({ daily }) => longestStreak(daily) >= 30,
+  },
+  {
+    id: 'daily-full-moon',
+    constellation: 'moon',
+    secret: false,
+    check: ({ daily }) => wonDailyOn(daily, 'full'),
+  },
+  {
+    id: 'daily-new-moon',
+    constellation: 'moon',
+    secret: false,
+    check: ({ daily }) => wonDailyOn(daily, 'new'),
+  },
+
+  // El búho: curiosidades (las secretas no dicen cómo se consiguen).
   {
     id: 'practice-all',
-    constellation: 'moon',
+    constellation: 'owl',
     secret: false,
     check: ({ stats }) =>
       ['klondike', 'spider', 'freecell'].every(
@@ -230,25 +273,25 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: 'pure',
-    constellation: 'moon',
+    constellation: 'owl',
     secret: true,
     check: wonWith((r) => r.undos === 0 && r.hints === 0 && !r.practice),
   },
   {
     id: 'patience',
-    constellation: 'moon',
+    constellation: 'owl',
     secret: true,
     check: wonWith((r) => r.undos >= 20),
   },
   {
     id: 'marathon',
-    constellation: 'moon',
+    constellation: 'owl',
     secret: true,
     check: wonWith((r) => r.timeMs >= 30 * 60_000),
   },
   {
     id: 'three-in-a-day',
-    constellation: 'moon',
+    constellation: 'owl',
     secret: true,
     check: ({ record, journal }) => {
       if (!record?.won) return false;

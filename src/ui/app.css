@@ -1090,3 +1090,178 @@ body {
 .cover__sky-card:has(.sky[data-constellation='heart'].is-complete) .cover__sky-name {
   color: var(--heart-on-night);
 }
+
+/* ---------- Mano del día y calendario lunar ---------- */
+.cover__daily {
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.cover__daily-label {
+  font-size: 1.05rem;
+}
+.cover__daily-detail {
+  color: var(--accent-gold-bright);
+  font-size: 0.8rem;
+}
+.moon-icon__dark {
+  fill: var(--night-deep);
+  stroke: color-mix(in srgb, var(--night-star) 30%, transparent);
+  stroke-width: 0.6;
+}
+.moon-icon__lit {
+  fill: var(--night-star);
+}
+.daily {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.daily__moon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.daily__moon-icon {
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--night-star) 40%, transparent));
+}
+.daily__moon-text {
+  display: flex;
+  flex-direction: column;
+  text-align: start;
+}
+.daily__moon-name {
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.4rem;
+  color: var(--night-star);
+}
+.daily__moon-detail,
+.daily__streak {
+  color: var(--text-on-table-muted);
+  font-size: 0.85rem;
+}
+.daily__streak {
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.daily__hands {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.daily__hand {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.daily__hand .button {
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.daily__hand-status {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.daily__share {
+  align-self: center;
+  font-size: 0.8rem;
+}
+.daily__note {
+  margin: 0;
+  text-align: center;
+}
+.calendar {
+  padding: var(--space-3);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--night-deep) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 30%, transparent);
+}
+.calendar__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+.calendar__month {
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.2rem;
+  color: var(--night-star);
+}
+.calendar__nav {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  border: 0;
+  background: none;
+  color: var(--accent-gold-bright);
+  font-size: 1.6rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.calendar__nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.calendar__weekday {
+  text-align: center;
+  color: var(--text-on-table-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+.calendar__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.calendar__moon {
+  width: 18px;
+  height: 18px;
+}
+.calendar__num {
+  font-size: 0.75rem;
+  color: var(--text-on-table);
+  font-variant-numeric: tabular-nums;
+}
+.calendar__day.is-today {
+  border-color: var(--accent-gold-bright);
+}
+.calendar__day.is-future {
+  opacity: 0.4;
+}
+.calendar__day.is-won {
+  background: color-mix(in srgb, var(--accent-gold) 22%, transparent);
+}
+.calendar__day.is-played {
+  background: color-mix(in srgb, var(--night-star) 8%, transparent);
+}
+.calendar__day.is-full-moon .calendar__moon,
+.calendar__day.is-new-moon .calendar__moon {
+  filter: drop-shadow(0 0 3px var(--night-star));
+}
+.calendar__mark {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: var(--accent-gold-bright);
+  font-size: 0.65rem;
+}

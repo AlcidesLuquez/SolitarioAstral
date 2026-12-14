@@ -5,6 +5,7 @@ import { ru } from '../../src/ui/i18n/ru';
 import { HELP, helpFor } from '../../src/ui/i18n/help';
 import { variantRegistry } from '../../src/engine';
 import { ACHIEVEMENTS, CONSTELLATIONS } from '../../src/pwa/achievements';
+import { MOON_PHASES } from '../../src/pwa/moon';
 import { ACHIEVEMENT_TEXT } from '../../src/ui/i18n/achievements';
 
 describe('i18n', () => {
@@ -72,6 +73,13 @@ describe('i18n', () => {
         expect(text.achievements[a.id]?.desc, `${locale} ${a.id}`).toBeTruthy();
       }
       expect(Object.keys(text.achievements).sort()).toEqual(ACHIEVEMENTS.map((a) => a.id).sort());
+    }
+  });
+
+  it('cada fase de la luna tiene nombre en los dos idiomas', () => {
+    for (const name of MOON_PHASES) {
+      expect(es[`moon.${name}`]).toBeTruthy();
+      expect(ru[`moon.${name}`]).toBeTruthy();
     }
   });
 });

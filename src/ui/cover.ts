@@ -9,6 +9,8 @@ import { ACHIEVEMENTS, constellationProgress, type ConstellationId } from '../pw
 import type { Translator } from './i18n';
 import type { AchievementText } from './i18n/achievements';
 import { constellationSvg, skyBackdrop } from './sky';
+import { currentStreak, type DailyLog } from '../pwa/daily';
+import { dailyView } from './daily-view';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -28,12 +30,16 @@ export interface CoverModel {
   readonly constellationName: (id: ConstellationId) => string;
   /** `AAAA-MM-DD` → fecha legible en el idioma actual. */
   readonly formatDay: (day: string) => string;
+  /** Manos del día: hoy (`AAAA-MM-DD`, local) y lo jugado. */
+  readonly daily: { readonly today: string; readonly log: DailyLog };
 }
 
 export interface CoverActions {
   readonly continueGame: () => void;
   readonly newGame: (variantId: string) => void;
   readonly openOptions: () => void;
+  readonly playDaily: (variantId: string) => void;
+  readonly shareDaily: (variantId: string, day: string) => Promise<'shared' | 'copied' | 'failed'>;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -106,6 +112,7 @@ function title(model: CoverModel): HTMLElement {
 interface CoverViews {
   readonly stats: () => void;
   readonly achievements: () => void;
+  readonly daily: () => void;
 }
 
 function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): HTMLElement {
@@ -124,6 +131,13 @@ function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): 
     );
     menu.appendChild(cont);
   }
+  const streak = currentStreak(model.daily.log, model.daily.today);
+  const daily = button('button cover__daily', '', views.daily);
+  daily.append(
+    el('span', 'cover__daily-label', `☾ ${tr.t('dailyTitle')}`),
+    el('span', 'cover__daily-detail', tr.t('dailyCoverDetail', { n: tr.plural('days', streak) })),
+  );
+  menu.appendChild(daily);
   const group = el('div', 'cover__new');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-labelledby', 'cover-new-label');
@@ -297,7 +311,11 @@ export function renderCover(
     const body = el('div', 'cover__body');
     body.append(
       title(model),
-      menuView(model, actions, { stats: showStats, achievements: showAchievements }),
+      menuView(model, actions, {
+        stats: showStats,
+        achievements: showAchievements,
+        daily: showDaily,
+      }),
     );
     dialog.replaceChildren(sky(), body);
     dialog.querySelector<HTMLButtonElement>('.button--primary')?.focus();
@@ -314,6 +332,37 @@ export function renderCover(
     body.append(achievementsView(model, showMenu));
     dialog.replaceChildren(sky(), body);
     dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  const showDaily = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(
+      dailyView(
+        {
+          tr: model.tr,
+          today: model.daily.today,
+          log: model.daily.log,
+          variants: model.variants,
+          variantName: model.variantName,
+        },
+        {
+          play: actions.playDaily,
+          share: (variantId) => {
+            void actions.shareDaily(variantId, model.daily.today).then((how) => {
+              if (how !== 'copied') return;
+              for (const b of dialog.querySelectorAll<HTMLButtonElement>('.daily__share')) {
+                b.textContent = model.tr.t('dailyShared');
+              }
+            });
+          },
+          back: showMenu,
+        },
+      ),
+    );
+    dialog.replaceChildren(sky(), body);
+    dialog.querySelector<HTMLButtonElement>('.daily .button--primary, .cover__back')?.focus({
+      preventScroll: true,
+    });
     dialog.scrollTop = 0;
   };
   showMenu();

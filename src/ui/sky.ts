@@ -97,6 +97,23 @@ export const SHAPES: Readonly<Record<ConstellationId, ConstellationShape>> = {
       [3, 7],
     ],
   },
+  // Un búho: orejas, ojos y cuerpo.
+  owl: {
+    stars: [
+      [34, 6],
+      [66, 6],
+      [40, 26],
+      [60, 26],
+      [50, 56],
+    ],
+    edges: [
+      [0, 2],
+      [1, 3],
+      [2, 3],
+      [2, 4],
+      [3, 4],
+    ],
+  },
   // Luna creciente.
   moon: {
     stars: [
@@ -206,6 +223,7 @@ const BACKDROP_PLACES: Readonly<Record<ConstellationId, Readonly<Record<string, 
   heart: { left: '3%', top: '7%' },
   seed: { left: '4%', top: '42%' },
   moon: { right: '3%', top: '9%' },
+  owl: { right: '4%', top: '42%' },
   branch: { left: '2%', bottom: '7%' },
   root: { right: '3%', bottom: '9%' },
 };

@@ -302,7 +302,8 @@ reglas y consejos.
 - **Almacenamiento**: localStorage con prefijo versionado `solitario:v1:` y todo dentro de
   try/catch (modo privado o cuota llena no rompen el juego).
   - Claves: `game`, `settings` (idioma elegido, subida automática, última variante y sus
-    opciones) y `stats`.
+    opciones), `stats`, `progress` (diario de
+    30 partidas y logros) y `daily` (manos del día jugadas).
 - **Estadísticas**: se guardan por variante y combinación de opciones; la portada las muestra
   sumadas por juego (normal y práctica aparte), con el tiempo total jugado.
   - Una partida cuenta como jugada desde el primer move.
@@ -312,6 +313,22 @@ reglas y consejos.
   - Tiempo jugado (`playTimeMs`): al guardar se suma lo jugado desde la última vez, de a
     tramos de al menos un segundo. La partida guardada recuerda cuánto ya se sumó
     (`creditedMs`) para no contarlo dos veces al retomarla.
+
+### Mano del día y luna (v2)
+
+- `src/pwa/daily.ts`: la semilla del día es `createRng(día, 'daily:<juego>')` pasada a bytes,
+  así todos los que abren la app el mismo día (en su fecha local) reciben la misma mano. Se
+  juega con las opciones por defecto de cada juego.
+- El registro `daily` guarda por día y juego el mejor resultado (una victoria no se pisa con un
+  abandono). La racha cuenta días seguidos con alguna mano del día jugada; sigue viva hasta que
+  termina el día siguiente.
+- La partida guardada recuerda su modo (`src/pwa/game-mode.ts`: normal, del día, desafío o
+  camino) para retomarla igual. Las manos especiales no cambian las opciones normales del
+  jugador.
+- `src/pwa/moon.ts`: la fase para dibujar sale del mes sinódico medio; los días de luna llena y
+  nueva, del algoritmo de Meeus (minutos de error), en UTC para que sean los mismos para todos.
+- Compartir usa `navigator.share` y, si no existe, el portapapeles. El texto lleva solo el
+  día, el juego, los movimientos y el tiempo.
 
 ### Pantalla de inicio de iOS
 

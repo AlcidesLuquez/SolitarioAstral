@@ -25,6 +25,8 @@ import { createSounds } from './sound';
 import { createSession, type Session, type SessionInit, type Step } from './session';
 import { optionFields } from './variant-options';
 import { parseSavedGame, type SavedGame } from '../pwa/saved-game';
+import { dailySeed, parseDailyLog, recordDaily, type DailyLog } from '../pwa/daily';
+import { NORMAL_MODE, type GameMode } from '../pwa/game-mode';
 import { parseSettings, type Settings } from '../pwa/settings';
 import {
   EMPTY_STATS,
@@ -61,6 +63,7 @@ const KEY_GAME = 'game';
 const KEY_SETTINGS = 'settings';
 const KEY_STATS = 'stats';
 const KEY_PROGRESS = 'progress';
+const KEY_DAILY = 'daily';
 
 /** Tiempo máximo para encontrar una mano ganable; después se reparte una sin verificar. */
 const WINNABLE_TIME_LIMIT_MS = 6000;
@@ -145,6 +148,10 @@ export class App {
   private stats: StatsTable;
   /** Registro de partidas y logros (v2). */
   private progress: Progress;
+  /** Manos del día jugadas (v2). */
+  private dailyLog: DailyLog;
+  /** Modo de la partida en curso: normal, del día, desafío o camino. */
+  private mode: GameMode = NORMAL_MODE;
   /** Deshacer y pistas de la partida actual (para los logros). */
   private undos = 0;
   private hints = 0;
@@ -174,6 +181,7 @@ export class App {
     this.settings = parseSettings(store.read(KEY_SETTINGS));
     this.stats = parseStatsTable(store.read(KEY_STATS));
     this.progress = parseProgress(store.read(KEY_PROGRESS));
+    this.dailyLog = parseDailyLog(store.read(KEY_DAILY));
     const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
@@ -218,7 +226,7 @@ export class App {
     this.session = this.resumeOrStart(parseSavedGame(store.read(KEY_GAME)));
 
     this.addControl(nav, 'newGame', 'newGame', () => {
-      this.startRandomGame(this.session.variantId, this.session.options);
+      this.newRandomGame();
     });
     this.addControl(nav, 'undo', 'undo', () => {
       this.undo();
@@ -330,6 +338,7 @@ export class App {
         stats: this.stats,
         journal: this.progress.journal,
         live: { undos: this.undos, hints: this.hints },
+        daily: this.dailyLog,
       },
       this.progress.unlocked,
     );
@@ -365,6 +374,14 @@ export class App {
     };
     this.progress = addRecord(this.progress, record);
     this.store.write(KEY_PROGRESS, this.progress);
+    if (this.mode.kind === 'daily') {
+      this.dailyLog = recordDaily(this.dailyLog, this.mode.day, record.variant, {
+        won,
+        moves: record.moves,
+        timeMs: record.timeMs,
+      });
+      this.store.write(KEY_DAILY, this.dailyLog);
+    }
     return this.checkAchievements(record);
   }
 
@@ -433,6 +450,7 @@ export class App {
         achievementText: (id) => achievementText(tr.locale, id),
         constellationName: (id) => ACHIEVEMENT_TEXT[tr.locale].constellations[id],
         formatDay: (day) => formatDay(day, tr.locale),
+        daily: { today: localDay(new Date()), log: this.dailyLog },
       },
       {
         continueGame: () => {
@@ -443,6 +461,12 @@ export class App {
           this.announceStartupUnlocks();
           this.startRandomGame(variantId, this.settings.optionsByVariant[variantId]);
         },
+        playDaily: (variantId) => {
+          this.cover.close();
+          this.announceStartupUnlocks();
+          this.startDaily(variantId);
+        },
+        shareDaily: (variantId, day) => this.shareDaily(variantId, day),
         openOptions: () => {
           this.cover.close();
           this.syncClock();
@@ -499,7 +523,9 @@ export class App {
     this.statusVariant.textContent = variantName(this.tr, this.session.variantId);
     this.statusSeed.textContent = this.searching
       ? this.tr.t('searchingWinnable')
-      : formatSeed(this.session.seed);
+      : this.mode.kind === 'daily'
+        ? `${formatSeed(this.session.seed)} · ${this.tr.t('dailyBadge')}`
+        : formatSeed(this.session.seed);
     this.statusBadge.hidden = !this.verified || this.searching;
     this.statusBadge.textContent = `✦ ${this.tr.t('verifiedBadge')}`;
     this.statusBadge.title = this.tr.t('dealVerified');
@@ -588,6 +614,7 @@ export class App {
         this.elapsedMs = saved.elapsedMs;
         this.undos = saved.undos;
         this.hints = saved.hints;
+        this.mode = saved.mode;
         this.creditedMs = saved.creditedMs;
         return session;
       }
@@ -677,6 +704,7 @@ export class App {
       verified: this.verified,
       undos: this.undos,
       hints: this.hints,
+      mode: this.mode,
     };
     this.store.write(KEY_GAME, saved);
   }
@@ -755,6 +783,51 @@ export class App {
     }
   }
 
+  /** "Nueva": otra mano al azar del mismo juego, con las opciones normales del jugador. */
+  private newRandomGame(): void {
+    const id = this.session.variantId;
+    const options =
+      this.mode.kind === 'normal' ? this.session.options : this.settings.optionsByVariant[id];
+    this.startRandomGame(id, options);
+  }
+
+  /** La mano del día de un juego (con las opciones por defecto, iguales para todos). */
+  private startDaily(variantId: string): void {
+    const day = localDay(new Date());
+    this.newGame(variantId, undefined, dailySeed(day, variantId), false, { kind: 'daily', day });
+  }
+
+  /** Comparte (o copia) el resultado de una mano del día ganada. Sin datos personales. */
+  private async shareDaily(
+    variantId: string,
+    day: string,
+  ): Promise<'shared' | 'copied' | 'failed'> {
+    const result = this.dailyLog[day]?.[variantId];
+    if (!result?.won) return 'failed';
+    const tr = this.tr;
+    const [, m = '', d = ''] = day.split('-');
+    const text = tr.t('dailyShareText', {
+      app: tr.t('appTitle'),
+      date: `${d}/${m}`,
+      variant: variantName(tr, variantId),
+      moves: tr.plural('moves', result.moves),
+      time: formatDuration(result.timeMs),
+    });
+    // Los tipos del DOM dan `share` y `clipboard` por seguros; algunos navegadores no los tienen.
+    const nav: Partial<Pick<Navigator, 'share' | 'clipboard'>> = navigator;
+    try {
+      if (nav.share) {
+        await nav.share({ text });
+        return 'shared';
+      }
+      if (!nav.clipboard) return 'failed';
+      await nav.clipboard.writeText(text);
+      return 'copied';
+    } catch {
+      return 'failed';
+    }
+  }
+
   /**
    * Mano nueva al azar. Con "solo manos ganables" se le pide al solver (en el worker) una
    * semilla verificada; mientras busca, la mesa actual sigue visible y jugable.
@@ -775,7 +848,13 @@ export class App {
     });
   }
 
-  newGame(variantId: string, options: unknown, seed: string, verified = false): void {
+  newGame(
+    variantId: string,
+    options: unknown,
+    seed: string,
+    verified = false,
+    mode: GameMode = NORMAL_MODE,
+  ): void {
     this.searchToken++;
     this.searching = false;
     this.flushPending();
@@ -798,14 +877,19 @@ export class App {
     this.runningSince = null;
     const autoFoundation = this.session.autoFoundation;
     this.session = sessionFor(variantId, { seed, options, autoFoundation });
+    this.mode = mode;
     this.board.highlight([]);
-    this.saveSettings({
-      variant: this.session.variantId,
-      optionsByVariant: {
-        ...this.settings.optionsByVariant,
-        [this.session.variantId]: this.session.options,
-      },
-    });
+    // Las manos del día, desafíos y tramos del camino traen sus propias opciones: no cambian
+    // las que eligió el jugador para sus partidas normales.
+    if (mode.kind === 'normal') {
+      this.saveSettings({
+        variant: this.session.variantId,
+        optionsByVariant: {
+          ...this.settings.optionsByVariant,
+          [this.session.variantId]: this.session.options,
+        },
+      });
+    }
     this.board.render(this.session.state, this.session.layout, 'deal');
     this.updateStatus();
     this.announceUnlocks(abandonedUnlocks);
@@ -912,7 +996,7 @@ export class App {
     const again = el('button', 'button button--primary', tr.t('startNew'));
     again.type = 'button';
     again.addEventListener('click', () => {
-      this.startRandomGame(this.session.variantId, this.session.options);
+      this.newRandomGame();
     });
     const look = el('button', 'button', tr.t('viewTable'));
     look.type = 'button';
@@ -921,6 +1005,17 @@ export class App {
       this.board.render(this.session.state, this.session.layout, 'instant');
     });
     actions.append(again, look);
+    const mode = this.mode;
+    if (mode.kind === 'daily') {
+      const share = el('button', 'button', tr.t('dailyShare'));
+      share.type = 'button';
+      share.addEventListener('click', () => {
+        void this.shareDaily(this.session.variantId, mode.day).then((how) => {
+          if (how === 'copied') share.textContent = tr.t('dailyShared');
+        });
+      });
+      actions.appendChild(share);
+    }
     const panel = el('div', 'victory__panel');
     panel.setAttribute('role', 'status');
     panel.append(title, body, details);

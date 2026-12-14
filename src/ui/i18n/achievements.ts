@@ -24,6 +24,7 @@ export const ACHIEVEMENT_TEXT: Readonly<Record<Locale, AchievementTexts>> = {
       root: 'La Raíz',
       branch: 'La Rama',
       moon: 'La Luna',
+      owl: 'El Búho',
     },
     achievements: {
       'heart-hello': { name: 'Primera carta', desc: 'Jugar la primera partida.' },
@@ -53,6 +54,17 @@ export const ACHIEVEMENT_TEXT: Readonly<Record<Locale, AchievementTexts>> = {
       'spider-4': { name: 'Telaraña completa', desc: 'Ganar Spider de 4 palos.' },
       'freecell-frugal': { name: 'Pocos pasos', desc: 'Ganar FreeCell en 90 movimientos o menos.' },
       'freecell-0': { name: 'Sin refugio', desc: 'Ganar FreeCell sin celdas libres.' },
+      'daily-first': { name: 'Primera luna', desc: 'Jugar una mano del día.' },
+      'daily-streak-7': {
+        name: 'Una semana de lunas',
+        desc: 'Jugar la mano del día 7 días seguidos.',
+      },
+      'daily-streak-30': {
+        name: 'Un ciclo completo',
+        desc: 'Jugar la mano del día 30 días seguidos.',
+      },
+      'daily-full-moon': { name: 'Luna llena', desc: 'Ganar una mano del día en luna llena.' },
+      'daily-new-moon': { name: 'Luna nueva', desc: 'Ganar una mano del día en luna nueva.' },
       'practice-all': {
         name: 'Tres caminos',
         desc: 'Ganar una mano de práctica de cada juego.',
@@ -70,6 +82,7 @@ export const ACHIEVEMENT_TEXT: Readonly<Record<Locale, AchievementTexts>> = {
       root: 'Корень',
       branch: 'Ветвь',
       moon: 'Луна',
+      owl: 'Сова',
     },
     achievements: {
       'heart-hello': { name: 'Первая карта', desc: 'Сыграть первую партию.' },
@@ -108,6 +121,11 @@ export const ACHIEVEMENT_TEXT: Readonly<Record<Locale, AchievementTexts>> = {
         name: 'Без укрытия',
         desc: 'Выиграть «Свободную ячейку» без свободных ячеек.',
       },
+      'daily-first': { name: 'Первая луна', desc: 'Сыграть расклад дня.' },
+      'daily-streak-7': { name: 'Неделя лун', desc: 'Играть расклад дня 7 дней подряд.' },
+      'daily-streak-30': { name: 'Полный цикл', desc: 'Играть расклад дня 30 дней подряд.' },
+      'daily-full-moon': { name: 'Полнолуние', desc: 'Выиграть расклад дня в полнолуние.' },
+      'daily-new-moon': { name: 'Новолуние', desc: 'Выиграть расклад дня в новолуние.' },
       'practice-all': {
         name: 'Три тропы',
         desc: 'Выиграть тренировочный расклад в каждой игре.',
