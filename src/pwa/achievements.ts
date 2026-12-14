@@ -3,7 +3,7 @@
  * partida recién terminada (si la hay), las estadísticas y el registro de partidas.
  * Los acumulativos se pueden cumplir sin partida (al abrir la app con progreso de la 1.x).
  */
-import { longestStreak, type DailyLog } from './daily';
+import { longestStreak, MOON_HAND_KEY, type DailyLog } from './daily';
 import { specialMoonDay } from './moon';
 import type { GameRecord } from './progress';
 import type { StatsTable } from './stats';
@@ -62,10 +62,10 @@ function option(record: GameRecord, name: string): unknown {
   return isRecord(record.options) ? record.options[name] : undefined;
 }
 
-/** Alguna mano del día ganada en un día de luna llena (o nueva). */
+/** La mano especial de luna llena (o nueva) ganada alguna vez. */
 function wonDailyOn(daily: DailyLog, moon: 'full' | 'new'): boolean {
   return Object.entries(daily).some(
-    ([day, games]) => specialMoonDay(day) === moon && Object.values(games).some((r) => r.won),
+    ([day, games]) => specialMoonDay(day) === moon && games[MOON_HAND_KEY]?.won === true,
   );
 }
 

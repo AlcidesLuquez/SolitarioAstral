@@ -1265,3 +1265,64 @@ body {
   color: var(--accent-gold-bright);
   font-size: 0.65rem;
 }
+
+/* ---------- Luna y estaciones en la mesa ---------- */
+.season-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: var(--season-tint-opacity);
+  --season-color: transparent;
+  background:
+    radial-gradient(120% 55% at 50% 110%, var(--season-color), transparent 70%),
+    radial-gradient(60% 30% at 0% 100%, var(--season-color), transparent 70%),
+    radial-gradient(60% 30% at 100% 100%, var(--season-color), transparent 70%);
+  transition: opacity var(--motion-slow) ease;
+}
+.app[data-season='spring'] .season-layer {
+  --season-color: var(--season-spring);
+}
+.app[data-season='summer'] .season-layer {
+  --season-color: var(--season-summer);
+}
+.app[data-season='autumn'] .season-layer {
+  --season-color: var(--season-autumn);
+}
+.app[data-season='winter'] .season-layer {
+  --season-color: var(--season-winter);
+}
+/* Equinoccio o solsticio: un halo de sol arriba, además del matiz de abajo. */
+.season-layer.is-event {
+  opacity: calc(var(--season-tint-opacity) * 1.6);
+  background:
+    radial-gradient(40% 22% at 50% -6%, var(--accent-gold-bright), transparent 75%),
+    radial-gradient(120% 55% at 50% 110%, var(--season-color), transparent 70%),
+    radial-gradient(60% 30% at 0% 100%, var(--season-color), transparent 70%),
+    radial-gradient(60% 30% at 100% 100%, var(--season-color), transparent 70%);
+}
+.status__sky {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: center;
+}
+.status__sky[hidden] {
+  display: none;
+}
+.status__moon {
+  width: 14px;
+  height: 14px;
+}
+.status__solar {
+  color: var(--accent-gold-bright);
+  font-size: 0.85rem;
+  line-height: 1;
+}
+.daily__hand--moon {
+  grid-column: 1 / -1;
+}
+.daily__hand--moon .button {
+  border-color: var(--night-star);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--night-star) 45%, transparent);
+}

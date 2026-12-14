@@ -9,7 +9,8 @@ import { ACHIEVEMENTS, constellationProgress, type ConstellationId } from '../pw
 import type { Translator } from './i18n';
 import type { AchievementText } from './i18n/achievements';
 import { constellationSvg, skyBackdrop } from './sky';
-import { currentStreak, type DailyLog } from '../pwa/daily';
+import { currentStreak, MOON_HAND_KEY, type DailyLog } from '../pwa/daily';
+import { specialMoonDay } from '../pwa/moon';
 import { dailyView } from './daily-view';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -342,8 +343,15 @@ export function renderCover(
           tr: model.tr,
           today: model.daily.today,
           log: model.daily.log,
-          variants: model.variants,
-          variantName: model.variantName,
+          hands: specialMoonDay(model.daily.today)
+            ? [...model.variants, MOON_HAND_KEY]
+            : model.variants,
+          handName: (id) =>
+            id === MOON_HAND_KEY
+              ? model.tr.t(
+                  specialMoonDay(model.daily.today) === 'new' ? 'moonHandNew' : 'moonHandFull',
+                )
+              : model.variantName(id),
         },
         {
           play: actions.playDaily,

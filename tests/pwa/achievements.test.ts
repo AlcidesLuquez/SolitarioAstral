@@ -195,9 +195,12 @@ describe('La Luna (mano del día)', () => {
     expect(got).not.toContain('daily-streak-30');
     expect(got).not.toContain('daily-full-moon');
     // 25/1/2024 fue luna llena y 11/1/2024, luna nueva.
-    const full = { '2024-01-25': { spider: { won: true, moves: 200, timeMs: 1 } } };
+    // Cuenta la mano especial de luna, no las de siempre.
+    const plain = { '2024-01-25': { spider: { won: true, moves: 200, timeMs: 1 } } };
+    expect(evaluate(ctx({ daily: plain }))).not.toContain('daily-full-moon');
+    const full = { '2024-01-25': { moon: { won: true, moves: 200, timeMs: 1 } } };
     expect(evaluate(ctx({ daily: full }))).toContain('daily-full-moon');
-    const fresh = { '2024-01-11': { spider: { won: true, moves: 200, timeMs: 1 } } };
+    const fresh = { '2024-01-11': { moon: { won: true, moves: 200, timeMs: 1 } } };
     expect(evaluate(ctx({ daily: fresh }))).toContain('daily-new-moon');
   });
 });

@@ -63,8 +63,8 @@ export const ACHIEVEMENT_TEXT: Readonly<Record<Locale, AchievementTexts>> = {
         name: 'Un ciclo completo',
         desc: 'Jugar la mano del día 30 días seguidos.',
       },
-      'daily-full-moon': { name: 'Luna llena', desc: 'Ganar una mano del día en luna llena.' },
-      'daily-new-moon': { name: 'Luna nueva', desc: 'Ganar una mano del día en luna nueva.' },
+      'daily-full-moon': { name: 'Luna llena', desc: 'Ganar la mano especial de luna llena.' },
+      'daily-new-moon': { name: 'Luna nueva', desc: 'Ganar la mano especial de luna nueva.' },
       'practice-all': {
         name: 'Tres caminos',
         desc: 'Ganar una mano de práctica de cada juego.',
@@ -124,8 +124,8 @@ export const ACHIEVEMENT_TEXT: Readonly<Record<Locale, AchievementTexts>> = {
       'daily-first': { name: 'Первая луна', desc: 'Сыграть расклад дня.' },
       'daily-streak-7': { name: 'Неделя лун', desc: 'Играть расклад дня 7 дней подряд.' },
       'daily-streak-30': { name: 'Полный цикл', desc: 'Играть расклад дня 30 дней подряд.' },
-      'daily-full-moon': { name: 'Полнолуние', desc: 'Выиграть расклад дня в полнолуние.' },
-      'daily-new-moon': { name: 'Новолуние', desc: 'Выиграть расклад дня в новолуние.' },
+      'daily-full-moon': { name: 'Полнолуние', desc: 'Выиграть особый расклад полнолуния.' },
+      'daily-new-moon': { name: 'Новолуние', desc: 'Выиграть особый расклад новолуния.' },
       'practice-all': {
         name: 'Три тропы',
         desc: 'Выиграть тренировочный расклад в каждой игре.',

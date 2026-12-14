@@ -19,6 +19,18 @@ export function dailySeed(day: string, variant: string): string {
   return seedFromBytes(bytes);
 }
 
+/** Clave del registro para la mano especial de luna llena o nueva. */
+export const MOON_HAND_KEY = 'moon';
+
+/**
+ * Mano especial de los días de luna llena y nueva: un poco más difícil que las de siempre.
+ * Luna llena: Klondike de a 3. Luna nueva: Spider de 2 palos.
+ */
+export const MOON_HANDS: Readonly<Record<'full' | 'new', { variant: string; options: unknown }>> = {
+  full: { variant: 'klondike', options: { draw: 3, redeals: 'unlimited' } },
+  new: { variant: 'spider', options: { suits: 2, allowDealWithEmpty: false } },
+};
+
 export interface DailyResult {
   readonly won: boolean;
   readonly moves: number;

@@ -6,7 +6,7 @@ import { isRecord } from './storage';
 
 export type GameMode =
   | { readonly kind: 'normal' }
-  | { readonly kind: 'daily'; readonly day: string }
+  | { readonly kind: 'daily'; readonly day: string; readonly moon?: 'full' | 'new' }
   | { readonly kind: 'challenge'; readonly id: string }
   | { readonly kind: 'path'; readonly level: number };
 
@@ -19,7 +19,10 @@ export function parseGameMode(value: unknown): GameMode {
   if (!isRecord(value)) return NORMAL_MODE;
   const { kind } = value;
   if (kind === 'daily' && typeof value['day'] === 'string' && DAY.test(value['day'])) {
-    return { kind, day: value['day'] };
+    const moon = value['moon'];
+    return moon === 'full' || moon === 'new'
+      ? { kind, day: value['day'], moon }
+      : { kind, day: value['day'] };
   }
   if (kind === 'challenge' && typeof value['id'] === 'string' && ID.test(value['id'])) {
     return { kind, id: value['id'] };

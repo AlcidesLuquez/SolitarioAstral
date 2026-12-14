@@ -25,7 +25,24 @@ import { createSounds } from './sound';
 import { createSession, type Session, type SessionInit, type Step } from './session';
 import { optionFields } from './variant-options';
 import { parseSavedGame, type SavedGame } from '../pwa/saved-game';
-import { dailySeed, parseDailyLog, recordDaily, type DailyLog } from '../pwa/daily';
+import {
+  dailySeed,
+  MOON_HAND_KEY,
+  MOON_HANDS,
+  parseDailyLog,
+  recordDaily,
+  type DailyLog,
+} from '../pwa/daily';
+import { moonPhaseForDay, specialMoonDay } from '../pwa/moon';
+import {
+  hemisphereFromTimeZone,
+  seasonOf,
+  solarEventKind,
+  solarEventOn,
+  type Hemisphere,
+} from '../pwa/seasons';
+import { moonIcon } from './moon-icon';
+import { moonName } from './daily-view';
 import { NORMAL_MODE, type GameMode } from '../pwa/game-mode';
 import { parseSettings, type Settings } from '../pwa/settings';
 import {
@@ -161,6 +178,8 @@ export class App {
   private startupUnlocks: readonly string[] = [];
   /** Fondo vivo: las constelaciones de logros en el cielo de la mesa. */
   private skyLayer: HTMLElement = el('div', 'sky-backdrop');
+  private readonly seasonLayer = el('div', 'season-layer');
+  private readonly statusSky = el('span', 'status__sky');
   /** Estado de la partida para estadísticas y reloj (se guarda junto con los moves). */
   private counted = false;
   private recordedWin = false;
@@ -187,7 +206,9 @@ export class App {
     document.documentElement.lang = locale;
 
     const status = el('header', 'status');
+    this.statusSky.setAttribute('role', 'img');
     status.append(
+      this.statusSky,
       this.statusVariant,
       this.statusSeed,
       this.statusBadge,
@@ -197,8 +218,9 @@ export class App {
     const boardHost = el('main', 'board-host');
     const nav = el('nav', 'controls');
     root.append(status, boardHost, nav, this.sheet, this.help, this.victory, this.cover);
-    root.prepend(this.skyLayer);
+    root.prepend(this.seasonLayer, this.skyLayer);
     this.refreshSky();
+    this.refreshAmbience();
     this.statusBadge.type = 'button';
     this.statusBadge.addEventListener('click', () => {
       this.openHelp(this.session.variantId);
@@ -295,6 +317,7 @@ export class App {
     // Al pasar a segundo plano se pausa el reloj y se guarda (iOS puede cerrar la app ahí).
     document.addEventListener('visibilitychange', () => {
       this.syncClock();
+      if (!document.hidden) this.refreshAmbience(); // pudo cambiar el día
       this.save();
     });
     window.addEventListener('pagehide', () => {
@@ -375,7 +398,8 @@ export class App {
     this.progress = addRecord(this.progress, record);
     this.store.write(KEY_PROGRESS, this.progress);
     if (this.mode.kind === 'daily') {
-      this.dailyLog = recordDaily(this.dailyLog, this.mode.day, record.variant, {
+      const key = this.mode.moon ? MOON_HAND_KEY : record.variant;
+      this.dailyLog = recordDaily(this.dailyLog, this.mode.day, key, {
         won,
         moves: record.moves,
         timeMs: record.timeMs,
@@ -515,6 +539,7 @@ export class App {
       button.setAttribute('aria-label', this.tr.t(key));
     }
     this.root.setAttribute('aria-label', this.tr.t('appTitle'));
+    this.refreshAmbience();
     document.title = this.tr.t('appTitle');
   }
 
@@ -792,9 +817,52 @@ export class App {
   }
 
   /** La mano del día de un juego (con las opciones por defecto, iguales para todos). */
-  private startDaily(variantId: string): void {
+  private startDaily(key: string): void {
     const day = localDay(new Date());
-    this.newGame(variantId, undefined, dailySeed(day, variantId), false, { kind: 'daily', day });
+    const moon = specialMoonDay(day);
+    if (key === MOON_HAND_KEY && moon) {
+      // Luna llena o nueva: la mano especial, con sus propias opciones.
+      const hand = MOON_HANDS[moon];
+      const seed = dailySeed(day, MOON_HAND_KEY);
+      this.newGame(hand.variant, hand.options, seed, false, { kind: 'daily', day, moon });
+      return;
+    }
+    this.newGame(key, undefined, dailySeed(day, key), false, { kind: 'daily', day });
+  }
+
+  /** Nombre de una mano del día: el juego, o la mano especial de la luna. */
+  private dailyHandName(key: string, day: string): string {
+    if (key !== MOON_HAND_KEY) return variantName(this.tr, key);
+    return this.tr.t(specialMoonDay(day) === 'new' ? 'moonHandNew' : 'moonHandFull');
+  }
+
+  /** Hemisferio elegido, o deducido del huso horario del dispositivo. */
+  private hemisphere(): Hemisphere {
+    if (this.settings.hemisphere !== 'auto') return this.settings.hemisphere;
+    return hemisphereFromTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }
+
+  /** Luna del día en la barra y matiz de la estación en la mesa (se recalcula al volver). */
+  private refreshAmbience(): void {
+    const on = this.settings.ambience;
+    const day = localDay(new Date());
+    const hemisphere = this.hemisphere();
+    const event = solarEventOn(day);
+    this.root.dataset['season'] = on ? seasonOf(day, hemisphere) : '';
+    this.seasonLayer.classList.toggle('is-event', on && event !== null);
+    this.statusSky.hidden = !on;
+    if (!on) return;
+    const phase = moonPhaseForDay(day);
+    const labels = [moonName(this.tr, phase.name)];
+    const icons: Element[] = [moonIcon(phase.fraction, 'moon-icon status__moon')];
+    if (event) {
+      const kind = solarEventKind(event, hemisphere);
+      labels.push(this.tr.t(`solar.${kind}`));
+      icons.push(el('span', 'status__solar', kind.endsWith('solstice') ? '☉' : '◐'));
+    }
+    this.statusSky.replaceChildren(...icons);
+    this.statusSky.setAttribute('aria-label', labels.join(' · '));
+    this.statusSky.title = labels.join(' · ');
   }
 
   /** Comparte (o copia) el resultado de una mano del día ganada. Sin datos personales. */
@@ -803,13 +871,14 @@ export class App {
     day: string,
   ): Promise<'shared' | 'copied' | 'failed'> {
     const result = this.dailyLog[day]?.[variantId];
+    const name = this.dailyHandName(variantId, day);
     if (!result?.won) return 'failed';
     const tr = this.tr;
     const [, m = '', d = ''] = day.split('-');
     const text = tr.t('dailyShareText', {
       app: tr.t('appTitle'),
       date: `${d}/${m}`,
-      variant: variantName(tr, variantId),
+      variant: name,
       moves: tr.plural('moves', result.moves),
       time: formatDuration(result.timeMs),
     });
@@ -1010,9 +1079,11 @@ export class App {
       const share = el('button', 'button', tr.t('dailyShare'));
       share.type = 'button';
       share.addEventListener('click', () => {
-        void this.shareDaily(this.session.variantId, mode.day).then((how) => {
-          if (how === 'copied') share.textContent = tr.t('dailyShared');
-        });
+        void this.shareDaily(mode.moon ? MOON_HAND_KEY : this.session.variantId, mode.day).then(
+          (how) => {
+            if (how === 'copied') share.textContent = tr.t('dailyShared');
+          },
+        );
       });
       actions.appendChild(share);
     }
@@ -1195,6 +1266,26 @@ export class App {
       this.board.setLargeIndices(on);
       this.board.render(this.session.state, this.session.layout, 'instant');
     });
+    toggle('ambience', this.settings.ambience, (on) => {
+      this.saveSettings({ ambience: on });
+      this.refreshAmbience();
+    });
+    const hemisphere = this.segmented(
+      tr.t('hemisphere'),
+      [
+        { value: 'auto', label: tr.t('hemisphereAuto') },
+        { value: 'north', label: tr.t('hemisphereNorth') },
+        { value: 'south', label: tr.t('hemisphereSouth') },
+      ],
+      this.settings.hemisphere,
+      (value) => {
+        const next = value === 'north' || value === 'south' ? value : 'auto';
+        this.saveSettings({ hemisphere: next });
+        this.refreshAmbience();
+      },
+    );
+    hemisphere.appendChild(el('p', 'field__hint', tr.t('hemisphereHelp')));
+    content.appendChild(hemisphere);
     toggle('sound', this.settings.sound, (on) => {
       this.saveSettings({ sound: on });
       this.sounds.setEnabled(on);

@@ -38,6 +38,12 @@
   --night-star: #f3dc9a;
   /* Corazón sobre fondo nocturno (pantalla de inicio): rosa cálido, legible sobre --night. */
   --heart-on-night: #d4687a;
+  /* Matiz de la estación sobre la mesa (v2): muy tenue, nunca toca las cartas. */
+  --season-spring: #8fd18a;
+  --season-summer: #f0c46a;
+  --season-autumn: #d98a4a;
+  --season-winter: #a9c8ec;
+  --season-tint-opacity: 0.16;
 
   /* Pilas vacías: contorno rúnico tenue. */
   --slot-outline: #c9b68a;

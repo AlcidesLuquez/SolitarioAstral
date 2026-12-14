@@ -2,7 +2,7 @@
  * Vista "Mano del día" de la portada: la luna de hoy, la racha, la mano de cada juego y un
  * calendario lunar del mes con lo jugado y lo ganado. DOM con `createElement` y `textContent`.
  */
-import { currentStreak, longestStreak, type DailyLog } from '../pwa/daily';
+import { currentStreak, longestStreak, MOON_HAND_KEY, type DailyLog } from '../pwa/daily';
 import { moonPhaseForDay, specialMoonDay, type MoonPhaseName } from '../pwa/moon';
 import type { Locale } from '../design/labels';
 import type { MessageKey, Translator } from './i18n';
@@ -12,8 +12,9 @@ export interface DailyModel {
   readonly tr: Translator;
   readonly today: string;
   readonly log: DailyLog;
-  readonly variants: readonly string[];
-  readonly variantName: (id: string) => string;
+  /** Manos de hoy: un id de juego por mano, más `moon` en luna llena o nueva. */
+  readonly hands: readonly string[];
+  readonly handName: (id: string) => string;
 }
 
 export interface DailyActions {
@@ -135,14 +136,14 @@ export function dailyView(model: DailyModel, actions: DailyActions): HTMLElement
 
   // Una mano por juego.
   const hands = el('div', 'daily__hands');
-  for (const id of model.variants) {
+  for (const id of model.hands) {
     const result = model.log[today]?.[id];
-    const hand = el('div', 'daily__hand');
+    const hand = el('div', id === MOON_HAND_KEY ? 'daily__hand daily__hand--moon' : 'daily__hand');
     const play = button(result?.won ? 'button' : 'button button--primary', '', () => {
       actions.play(id);
     });
     play.append(
-      el('span', 'daily__hand-name', model.variantName(id)),
+      el('span', 'daily__hand-name', model.handName(id)),
       el(
         'span',
         'daily__hand-status',

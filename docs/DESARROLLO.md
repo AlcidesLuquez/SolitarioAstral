@@ -330,6 +330,17 @@ reglas y consejos.
 - Compartir usa `navigator.share` y, si no existe, el portapapeles. El texto lleva solo el
   día, el juego, los movimientos y el tiempo.
 
+### Luna y estaciones en la mesa (v2)
+
+- La barra de estado muestra la luna de hoy (con su nombre para lectores de pantalla) y, en los
+  equinoccios y solsticios, un símbolo de sol.
+- `src/pwa/seasons.ts`: equinoccios y solsticios por Meeus (cap. 27) y la estación del día. El
+  hemisferio se elige en Opciones; en automático sale del huso horario (sin pedir ubicación).
+- `.season-layer`: un matiz muy tenue abajo de la mesa según la estación (tokens
+  `--season-*`) y un halo de sol arriba el día del evento. Se apaga con "Luna y estaciones".
+- En luna llena y nueva hay una quinta mano del día (`moon` en el registro): Klondike de a 3 en
+  luna llena y Spider de 2 palos en luna nueva. Sus logros piden ganar esa mano.
+
 ### Pantalla de inicio de iOS
 
 `src/design/splash/splash.html` ("Cartas con Diana ♥" / «Карты с Дианой ♥») se renderiza con
