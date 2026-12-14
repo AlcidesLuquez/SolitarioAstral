@@ -39,7 +39,12 @@ import {
   type StatsTable,
 } from '../pwa/stats';
 import type { KeyValueStore } from '../pwa/storage';
-import { evaluateAchievements } from '../pwa/achievements';
+import {
+  completedBy,
+  constellationProgress,
+  evaluateAchievements,
+  type ConstellationId,
+} from '../pwa/achievements';
 import {
   addRecord,
   localDay,
@@ -48,7 +53,8 @@ import {
   type GameRecord,
   type Progress,
 } from '../pwa/progress';
-import { achievementText } from './i18n/achievements';
+import { ACHIEVEMENT_TEXT, achievementText } from './i18n/achievements';
+import { constellationSvg } from './sky';
 
 /** Claves de almacenamiento (con el prefijo versionado de `storage.ts`). */
 const KEY_GAME = 'game';
@@ -77,6 +83,14 @@ function sessionFor(variantId: string, init: SessionInit): Session {
 }
 
 /** Nombre de una variante del registro en el idioma actual. */
+/** `AAAA-MM-DD` (día local) → "14 de diciembre de 2026" / "14 декабря 2026 г.". */
+function formatDay(day: string, locale: Locale): string {
+  const [y = 1970, m = 1, d = 1] = day.split('-').map(Number);
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(
+    new Date(y, m - 1, d),
+  );
+}
+
 function variantName(tr: Translator, id: string): string {
   // Cada id del registro tiene su clave `variant.<id>` en es.ts y ru.ts (lo verifica un test).
   return tr.t(`variant.${id}` as MessageKey);
@@ -341,7 +355,36 @@ export class App {
   }
 
   private announceUnlocks(ids: readonly string[]): void {
-    if (ids.length > 0) this.showToast(this.unlockMessage(ids));
+    if (ids.length === 0) return;
+    this.showToast(this.unlockMessage(ids));
+    this.celebrateConstellations(ids);
+  }
+
+  /** Si los logros nuevos completaron una constelación, se dibuja sobre la mesa. */
+  private celebrateConstellations(ids: readonly string[]): void {
+    const done = completedBy(ids, this.progress.unlocked)[0];
+    if (done) this.showConstellation(done);
+  }
+
+  /** Celebración: la constelación completa aparece, se traza y se desvanece. */
+  private showConstellation(id: ConstellationId): void {
+    const progress = constellationProgress(this.progress.unlocked).find((c) => c.id === id);
+    if (!progress) return;
+    const name = ACHIEVEMENT_TEXT[this.tr.locale].constellations[id];
+    const overlay = el('div', 'constellation-show');
+    overlay.setAttribute('role', 'status');
+    overlay.append(
+      constellationSvg(progress, this.progress.unlocked, { label: () => '' }),
+      el('p', 'constellation-show__name', this.tr.t('constellationComplete', { name })),
+    );
+    const remove = (): void => {
+      overlay.remove();
+    };
+    overlay.addEventListener('click', remove);
+    overlay.addEventListener('animationend', (event) => {
+      if (event.target === overlay) remove();
+    });
+    this.root.appendChild(overlay);
   }
 
   /* ---------------- Portada ---------------- */
@@ -366,6 +409,10 @@ export class App {
         currentVariant: this.session.variantId,
         stats: this.stats,
         variantName: (id) => variantName(tr, id),
+        unlocked: this.progress.unlocked,
+        achievementText: (id) => achievementText(tr.locale, id),
+        constellationName: (id) => ACHIEVEMENT_TEXT[tr.locale].constellations[id],
+        formatDay: (day) => formatDay(day, tr.locale),
       },
       {
         continueGame: () => {
@@ -679,6 +726,7 @@ export class App {
       this.sounds.win();
       void this.board.celebrate().then(() => {
         this.showVictory();
+        this.celebrateConstellations(this.recentUnlocks);
       });
     }
   }

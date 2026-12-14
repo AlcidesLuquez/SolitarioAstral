@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACHIEVEMENTS,
+  completedBy,
   CONSTELLATIONS,
+  constellationProgress,
   evaluateAchievements,
   type AchievementContext,
 } from '../../src/pwa/achievements';
@@ -130,5 +132,22 @@ describe('logros', () => {
       ['klondike', 'spider', 'freecell'].map((v) => [statsKey(v, null, true), wins(1)]),
     );
     expect(evaluate(ctx({ stats }))).toContain('practice-all');
+  });
+});
+
+describe('constelaciones', () => {
+  it('cuenta estrellas y detecta la que se completa con los logros nuevos', () => {
+    const seed = ACHIEVEMENTS.filter((a) => a.constellation === 'seed').map((a) => a.id);
+    const almost = Object.fromEntries(seed.slice(1).map((id) => [id, '2026-12-01']));
+    const progress = constellationProgress(almost);
+    expect(progress.find((c) => c.id === 'seed')).toMatchObject({
+      got: seed.length - 1,
+      complete: false,
+    });
+    const first = seed[0] ?? '';
+    const all = { ...almost, [first]: '2026-12-14' };
+    expect(completedBy([first], all)).toEqual(['seed']);
+    // Completa de antes: los logros nuevos de otra constelación no la "vuelven a completar".
+    expect(completedBy(['wins-10'], { ...all, 'wins-10': '2026-12-14' })).toEqual([]);
   });
 });

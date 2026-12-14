@@ -1,0 +1,176 @@
+/**
+ * Constelaciones de logros dibujadas en SVG. Formas originales (no son constelaciones reales):
+ * una semilla que brota, raíces, una rama y una luna creciente. La estrella i corresponde al
+ * logro i de esa constelación en el catálogo (un test verifica que las cuentas coincidan).
+ */
+import type { ConstellationId, ConstellationProgress } from '../pwa/achievements';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export interface ConstellationShape {
+  /** Posiciones en un lienzo de 100 × 64. */
+  readonly stars: readonly (readonly [number, number])[];
+  /** Pares de estrellas unidas por una línea. */
+  readonly edges: readonly (readonly [number, number])[];
+}
+
+export const SKY_WIDTH = 100;
+export const SKY_HEIGHT = 64;
+
+export const SHAPES: Readonly<Record<ConstellationId, ConstellationShape>> = {
+  // Semilla abajo, tallo y tres hojas.
+  seed: {
+    stars: [
+      [50, 56],
+      [50, 38],
+      [32, 26],
+      [68, 22],
+      [50, 10],
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [1, 3],
+      [1, 4],
+    ],
+  },
+  // Raíces que se abren hacia abajo.
+  root: {
+    stars: [
+      [50, 8],
+      [50, 24],
+      [30, 36],
+      [70, 36],
+      [16, 56],
+      [42, 54],
+      [84, 54],
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [1, 3],
+      [2, 4],
+      [2, 5],
+      [3, 6],
+    ],
+  },
+  // Una rama en diagonal con dos ramitas.
+  branch: {
+    stars: [
+      [8, 54],
+      [24, 46],
+      [40, 38],
+      [56, 30],
+      [74, 22],
+      [92, 12],
+      [36, 16],
+      [70, 48],
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [2, 6],
+      [3, 7],
+    ],
+  },
+  // Luna creciente.
+  moon: {
+    stars: [
+      [62, 6],
+      [42, 15],
+      [34, 32],
+      [42, 49],
+      [62, 58],
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+  },
+};
+
+function svgEl(tag: string, attrs: Readonly<Record<string, string>>): SVGElement {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  return node;
+}
+
+export interface SkyOptions {
+  /** Nombre accesible de cada estrella. */
+  readonly label: (achievementId: string, lit: boolean) => string;
+  /** Si se pasa, las estrellas se pueden tocar (y enfocar con teclado). */
+  readonly onSelect?: (achievementId: string) => void;
+}
+
+/** Dibuja una constelación: estrellas encendidas o apagadas y líneas entre las encendidas. */
+export function constellationSvg(
+  progress: ConstellationProgress,
+  unlocked: Readonly<Record<string, string>>,
+  options: SkyOptions,
+): SVGElement {
+  const shape = SHAPES[progress.id];
+  const svg = svgEl('svg', {
+    class: progress.complete ? 'sky is-complete' : 'sky',
+    viewBox: `0 0 ${String(SKY_WIDTH)} ${String(SKY_HEIGHT)}`,
+  });
+  const lit = progress.achievements.map((a) => a.id in unlocked);
+  for (const [a, b] of shape.edges) {
+    const from = shape.stars[a];
+    const to = shape.stars[b];
+    if (!from || !to) continue;
+    const both = lit[a] === true && lit[b] === true;
+    svg.appendChild(
+      svgEl('line', {
+        class: both ? 'sky__line is-lit' : 'sky__line',
+        x1: String(from[0]),
+        y1: String(from[1]),
+        x2: String(to[0]),
+        y2: String(to[1]),
+      }),
+    );
+  }
+  progress.achievements.forEach((achievement, i) => {
+    const pos = shape.stars[i];
+    if (!pos) return;
+    const isLit = lit[i] === true;
+    const g = svgEl('g', {
+      class: isLit ? 'sky__star is-lit' : 'sky__star',
+      transform: `translate(${String(pos[0])} ${String(pos[1])})`,
+      'data-achievement': achievement.id,
+    });
+    // Área táctil amplia (invisible) y la estrella de cuatro puntas.
+    g.append(
+      svgEl('circle', { class: 'sky__hit', r: '7' }),
+      svgEl('path', {
+        class: 'sky__shape',
+        d: 'M0 -3.4 Q0.5 -0.5 3.4 0 Q0.5 0.5 0 3.4 Q-0.5 0.5 -3.4 0 Q-0.5 -0.5 0 -3.4 Z',
+      }),
+    );
+    const name = options.label(achievement.id, isLit);
+    if (options.onSelect) {
+      const select = options.onSelect;
+      g.setAttribute('role', 'button');
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('aria-label', name);
+      g.addEventListener('click', () => {
+        select(achievement.id);
+      });
+      g.addEventListener('keydown', (event) => {
+        if (event instanceof KeyboardEvent && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          select(achievement.id);
+        }
+      });
+    } else {
+      g.setAttribute('aria-hidden', 'true');
+    }
+    svg.appendChild(g);
+  });
+  if (!options.onSelect) svg.setAttribute('aria-hidden', 'true');
+  return svg;
+}

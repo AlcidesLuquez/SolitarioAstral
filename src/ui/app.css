@@ -828,3 +828,191 @@ body {
     animation: none;
   }
 }
+
+/* ---------- Cielo de logros (constelaciones) ---------- */
+.cover__more {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cover__sky-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+.cover__sky-count {
+  color: var(--accent-gold-bright);
+  font-size: 0.75rem;
+}
+.cover__body--wide {
+  width: min(720px, 100%);
+}
+.cover__achievements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.cover__sky-total {
+  margin: 0;
+  text-align: center;
+  color: var(--text-on-table-muted);
+}
+.cover__sky-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+.cover__sky-card {
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--night-deep) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 30%, transparent);
+  text-align: start;
+}
+.cover__sky-card.is-complete {
+  border-color: var(--accent-gold-bright);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-gold-bright) 35%, transparent);
+}
+.cover__sky-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.3rem;
+  color: var(--night-star);
+}
+.cover__sky-card.is-complete .cover__sky-name {
+  color: var(--accent-gold-bright);
+}
+.cover__sky-progress {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-on-table-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cover__sky-detail {
+  min-height: 2.6em;
+  margin: var(--space-1) 0 0;
+  color: var(--text-on-table);
+  font-size: 0.85rem;
+}
+.cover__sky-detail-name {
+  color: var(--accent-gold-bright);
+}
+.cover__sky-when {
+  color: var(--text-on-table-muted);
+}
+.sky {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.sky__line {
+  stroke: var(--table-line);
+  stroke-opacity: 0.35;
+  stroke-width: 0.5;
+  stroke-dasharray: 1 1.6;
+}
+.sky__line.is-lit {
+  stroke: var(--night-star);
+  stroke-opacity: 0.75;
+  stroke-width: 0.7;
+  stroke-dasharray: none;
+}
+.sky__hit {
+  fill: transparent;
+}
+.sky__shape {
+  fill: var(--table-star);
+  opacity: 0.3;
+  transform: scale(0.7);
+  transition: transform var(--motion-medium) var(--ease-out);
+}
+.sky__star.is-lit .sky__shape {
+  fill: var(--accent-gold-bright);
+  opacity: 1;
+  transform: scale(1);
+  filter: drop-shadow(0 0 1.6px var(--accent-gold-bright));
+}
+.sky.is-complete .sky__star.is-lit .sky__shape {
+  fill: var(--night-star);
+}
+.sky__star[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+.sky__star.is-selected .sky__shape,
+.sky__star:focus-visible .sky__shape {
+  transform: scale(1.45);
+}
+.sky__star:focus-visible .sky__hit {
+  stroke: var(--accent-gold-bright);
+  stroke-width: 0.5;
+}
+
+/* Celebración: constelación completa sobre la mesa. */
+.constellation-show {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: radial-gradient(
+    ellipse at center,
+    rgb(3 6 16 / 0.9) 0%,
+    rgb(3 6 16 / 0.75) 45%,
+    rgb(3 6 16 / 0.2) 80%
+  );
+  animation: constellation-show 4.2s var(--ease-out) forwards;
+}
+.constellation-show .sky {
+  width: min(70vw, 420px);
+}
+.constellation-show .sky__line.is-lit {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: draw-lines 1.6s var(--ease-out) 0.4s forwards;
+}
+.constellation-show__name {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  color: var(--accent-gold-bright);
+  text-align: center;
+}
+@keyframes constellation-show {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .constellation-show {
+    animation-duration: 3s;
+    animation-timing-function: linear;
+  }
+  .constellation-show .sky__line.is-lit {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .sky__shape {
+    transition: none;
+  }
+}

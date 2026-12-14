@@ -147,6 +147,14 @@ son Т/В/Д/К en lugar de A/J/Q/K.
   - Los secretos no dicen cómo se consiguen hasta tenerlos (fase 2).
 - La partida guardada lleva la cuenta de deshacer y pistas, así no se pierde al retomarla.
 - Los textos están en `src/ui/i18n/achievements.ts`; un test exige los dos idiomas.
+- **Cielo de logros** (`src/ui/sky.ts`): cada constelación tiene una forma original (semilla,
+  raíces, rama y luna creciente) con una estrella por logro.
+  - Desde la portada, «Logros» muestra las cuatro constelaciones: estrellas encendidas o
+    apagadas, líneas entre las encendidas y la constelación completa resaltada.
+  - Tocar una estrella (o Enter con teclado) dice qué logro es y cuándo se consiguió. Los
+    secretos se ven como «Logro secreto» hasta tenerlos.
+  - Al completar una constelación, se dibuja sobre la mesa unos segundos (con la victoria, o al
+    cerrar la portada si se completó con el progreso guardado).
 - El plan completo de la 2.0 está en [PLAN-V2.md](PLAN-V2.md).
 
 ## Interfaz (`src/ui`)

@@ -212,3 +212,32 @@ export function evaluateAchievements(
 ): readonly string[] {
   return ACHIEVEMENTS.filter((a) => !(a.id in unlocked) && a.check(ctx)).map((a) => a.id);
 }
+
+export interface ConstellationProgress {
+  readonly id: ConstellationId;
+  /** Logros de la constelación, en el orden del catálogo (= el orden de sus estrellas). */
+  readonly achievements: readonly Achievement[];
+  readonly got: number;
+  readonly complete: boolean;
+}
+
+/** Cuántas estrellas de cada constelación están encendidas. */
+export function constellationProgress(
+  unlocked: Readonly<Record<string, string>>,
+): readonly ConstellationProgress[] {
+  return CONSTELLATIONS.map((id) => {
+    const achievements = ACHIEVEMENTS.filter((a) => a.constellation === id);
+    const got = achievements.filter((a) => a.id in unlocked).length;
+    return { id, achievements, got, complete: got === achievements.length };
+  });
+}
+
+/** Constelaciones que quedaron completas justo con los logros `fresh` (ya incluidos en `unlocked`). */
+export function completedBy(
+  fresh: readonly string[],
+  unlocked: Readonly<Record<string, string>>,
+): readonly ConstellationId[] {
+  return constellationProgress(unlocked)
+    .filter((c) => c.complete && c.achievements.some((a) => fresh.includes(a.id)))
+    .map((c) => c.id);
+}

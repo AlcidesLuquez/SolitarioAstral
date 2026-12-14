@@ -1,10 +1,14 @@
 /**
  * Portada al abrir la app: título bilingüe, continuar la partida guardada, empezar una nueva
- * (eligiendo el juego), ir a Opciones o ver las estadísticas guardadas en el dispositivo.
+ * (eligiendo el juego), ir a Opciones, ver las estadísticas guardadas en el dispositivo o el
+ * cielo de logros (constelaciones).
  * Todo el DOM se arma con `createElement` y `textContent` (nada de HTML interpolado).
  */
 import { formatDuration, splitPlayTime, summarizeStats, type StatsTable } from '../pwa/stats';
+import { ACHIEVEMENTS, constellationProgress, type ConstellationId } from '../pwa/achievements';
 import type { Translator } from './i18n';
+import type { AchievementText } from './i18n/achievements';
+import { constellationSvg } from './sky';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -18,6 +22,12 @@ export interface CoverModel {
   readonly currentVariant: string;
   readonly stats: StatsTable;
   readonly variantName: (id: string) => string;
+  /** Logro → día en que se consiguió. */
+  readonly unlocked: Readonly<Record<string, string>>;
+  readonly achievementText: (id: string) => AchievementText;
+  readonly constellationName: (id: ConstellationId) => string;
+  /** `AAAA-MM-DD` → fecha legible en el idioma actual. */
+  readonly formatDay: (day: string) => string;
 }
 
 export interface CoverActions {
@@ -93,7 +103,12 @@ function title(model: CoverModel): HTMLElement {
   return header;
 }
 
-function menuView(model: CoverModel, actions: CoverActions, showStats: () => void): HTMLElement {
+interface CoverViews {
+  readonly stats: () => void;
+  readonly achievements: () => void;
+}
+
+function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): HTMLElement {
   const { tr } = model;
   const menu = el('div', 'cover__menu');
   if (model.resume) {
@@ -127,8 +142,19 @@ function menuView(model: CoverModel, actions: CoverActions, showStats: () => voi
   const more = el('div', 'cover__more');
   more.append(
     button('button', tr.t('menu'), actions.openOptions),
-    button('button', tr.t('stats'), showStats),
+    button('button', tr.t('stats'), views.stats),
   );
+  const got = ACHIEVEMENTS.filter((a) => a.id in model.unlocked).length;
+  const sky = button('button cover__sky-button', '', views.achievements);
+  sky.append(
+    el('span', '', tr.t('coverAchievements')),
+    el(
+      'span',
+      'cover__sky-count',
+      tr.t('achievementsCount', { got: String(got), total: String(ACHIEVEMENTS.length) }),
+    ),
+  );
+  more.appendChild(sky);
   menu.append(group, more);
   return menu;
 }
@@ -193,6 +219,72 @@ function statsView(model: CoverModel, back: () => void): HTMLElement {
   return view;
 }
 
+/** Cielo de logros: una tarjeta por constelación; tocar una estrella cuenta qué es. */
+function achievementsView(model: CoverModel, back: () => void): HTMLElement {
+  const { tr } = model;
+  const view = el('section', 'cover__achievements');
+  view.setAttribute('aria-labelledby', 'cover-achievements-title');
+  const heading = el('h2', 'cover__stats-title', tr.t('coverAchievements'));
+  heading.id = 'cover-achievements-title';
+  const got = ACHIEVEMENTS.filter((a) => a.id in model.unlocked).length;
+  view.append(
+    heading,
+    el(
+      'p',
+      'cover__sky-total',
+      tr.t('achievementsCount', { got: String(got), total: String(ACHIEVEMENTS.length) }),
+    ),
+  );
+  const secretOf = new Map(ACHIEVEMENTS.map((a) => [a.id, a.secret]));
+  const grid = el('div', 'cover__sky-grid');
+  for (const progress of constellationProgress(model.unlocked)) {
+    const card = el('div', progress.complete ? 'cover__sky-card is-complete' : 'cover__sky-card');
+    const head = el('h3', 'cover__sky-name', model.constellationName(progress.id));
+    head.appendChild(
+      el(
+        'span',
+        'cover__sky-progress',
+        `${String(progress.got)}/${String(progress.achievements.length)}`,
+      ),
+    );
+    const detail = el('p', 'cover__sky-detail', tr.t('achievementTapHint'));
+    detail.setAttribute('aria-live', 'polite');
+    const hidden = (id: string): boolean => secretOf.get(id) === true && !(id in model.unlocked);
+    const svg = constellationSvg(progress, model.unlocked, {
+      label: (id, lit) =>
+        hidden(id)
+          ? tr.t('achievementSecretName')
+          : `${model.achievementText(id).name}: ${lit ? tr.t('achievementGot') : tr.t('achievementPending')}`,
+      onSelect: (id) => {
+        const day = model.unlocked[id];
+        const text = model.achievementText(id);
+        const name = el(
+          'strong',
+          'cover__sky-detail-name',
+          hidden(id) ? tr.t('achievementSecretName') : text.name,
+        );
+        const desc = hidden(id) ? tr.t('achievementSecretDesc') : text.desc;
+        const when =
+          day === undefined
+            ? tr.t('achievementPending')
+            : tr.t('achievementUnlockedOn', { date: model.formatDay(day) });
+        detail.replaceChildren(
+          name,
+          document.createTextNode(` ${desc} `),
+          el('span', 'cover__sky-when', when),
+        );
+        for (const star of svg.querySelectorAll('.sky__star')) {
+          star.classList.toggle('is-selected', star.getAttribute('data-achievement') === id);
+        }
+      },
+    });
+    card.append(head, svg, detail);
+    grid.appendChild(card);
+  }
+  view.append(grid, button('button cover__back', tr.t('coverBack'), back));
+  return view;
+}
+
 /** Llena el diálogo de la portada; la vista de estadísticas reemplaza al menú y vuelve. */
 export function renderCover(
   dialog: HTMLDialogElement,
@@ -201,13 +293,23 @@ export function renderCover(
 ): void {
   const showMenu = (): void => {
     const body = el('div', 'cover__body');
-    body.append(title(model), menuView(model, actions, showStats));
+    body.append(
+      title(model),
+      menuView(model, actions, { stats: showStats, achievements: showAchievements }),
+    );
     dialog.replaceChildren(body);
     dialog.querySelector<HTMLButtonElement>('.button--primary')?.focus();
   };
   const showStats = (): void => {
     const body = el('div', 'cover__body');
     body.append(statsView(model, showMenu));
+    dialog.replaceChildren(body);
+    dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  const showAchievements = (): void => {
+    const body = el('div', 'cover__body cover__body--wide');
+    body.append(achievementsView(model, showMenu));
     dialog.replaceChildren(body);
     dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
     dialog.scrollTop = 0;
