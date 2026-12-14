@@ -1662,3 +1662,8 @@ body {
 .cover__more.cover__more--two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.volume-range {
+  width: 100%;
+  min-height: var(--touch-target-min);
+  accent-color: var(--accent-gold);
+}

@@ -190,6 +190,7 @@ export const es = {
   weeklyChartWeek: 'semana del {day}, {won} de {played} ganadas',
   replay: 'Ver la repetición',
   replayRunning: 'Repetición: tocá la mesa para cortarla',
+  volume: 'Volumen',
   ambientSound: 'Sonido ambiente (bosque de noche)',
   'illegal.foundation-ace': 'La fundación empieza con un As.',
   'illegal.foundation-order': 'En la fundación va la carta siguiente del mismo palo.',

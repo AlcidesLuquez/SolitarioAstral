@@ -413,11 +413,15 @@ explain.ts`) devuelve un código de motivo según las reglas de cada juego; la U
   sintetizados con Web Audio, sin archivos. Apagado por defecto; se pausa en segundo plano.
 - **Celebraciones**: estrella (por defecto), corazón (al completar El Corazón de Diana), luna
   (mano del día), aurora (desafíos y camino) y lluvia de estrellas (récord).
-- **Velocidad de animación**: `data-speed` en `<html>`. "Normal" (por defecto) usa 200/320/420
+- **Velocidad de animación**: `data-speed` en `<html>`. "Normal" (por defecto) usa 280/480/640
   ms; "Rápida" deja los valores de 1.x (150/220/300 ms). Movimiento reducido gana siempre.
 - **Palos de Spider**: opciones `oneSuit` (con 1 palo) y `redSuit`/`blackSuit` (con 2). Cambiar
   los palos no cambia el orden de los rangos, así que las semillas verificadas siguen sirviendo.
   La elección del jugador también se aplica en el camino, la mano del día y los desafíos.
+- **Sonido** (2.0.1): todo pasa por un volumen general (barra en Opciones → Sonido, clave
+  `volume`) y un compresor, que deja subir el nivel sin saturar. Con algún sonido activo se pide
+  `navigator.audioSession.type = 'playback'` para que iOS no lo silencie con el interruptor de
+  silencio. El ambiente comparte esa salida y vuelve con el primer toque tras recargar.
 - **Opciones y portada**: la hoja de opciones se arma en secciones `<details>` (helper `section` en
   `openSheet`); la portada agrupa sus botones en Jugar, Retos y Tu progreso, con Opciones al final.
 - **Zoom por doble toque (iOS)**: `touch-action: manipulation` en toda la página, `touchend` y

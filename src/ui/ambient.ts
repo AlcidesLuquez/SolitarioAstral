@@ -12,7 +12,8 @@ export interface Ambient {
   setPaused(paused: boolean): void;
 }
 
-const MASTER_GAIN = 0.08;
+/** Nivel del ambiente antes del volumen general (que viene de los sonidos). */
+const MASTER_GAIN = 0.35;
 const CHIME_NOTES = [440, 494, 554, 659, 740, 880];
 
 /** Azar para el ambiente (no es del juego: no necesita semilla). */
@@ -20,7 +21,12 @@ function chance(): number {
   return Math.random();
 }
 
-export function createAmbient(): Ambient {
+import { preferPlaybackSession } from './sound';
+
+/** Salida compartida con los demás sonidos: el mismo volumen y compresor. */
+type Output = () => { readonly context: AudioContext; readonly node: AudioNode } | null;
+
+export function createAmbient(output: Output): Ambient {
   let enabled = false;
   let paused = false;
   let ctx: AudioContext | null = null;
@@ -41,20 +47,21 @@ export function createAmbient(): Ambient {
   }
 
   function start(): void {
-    if (ctx) {
+    if (ctx && master) {
       void ctx.resume();
+      master.gain.setTargetAtTime(MASTER_GAIN, ctx.currentTime, 0.3);
       schedule();
       return;
     }
-    try {
-      ctx = new AudioContext();
-    } catch {
+    const out = output();
+    if (!out) {
       enabled = false; // sin Web Audio: silencio
       return;
     }
+    ctx = out.context;
     master = ctx.createGain();
     master.gain.value = MASTER_GAIN;
-    master.connect(ctx.destination);
+    master.connect(out.node);
 
     // Viento.
     const wind = ctx.createBufferSource();
@@ -130,12 +137,14 @@ export function createAmbient(): Ambient {
 
   function stop(): void {
     window.clearTimeout(timer);
-    if (ctx) void ctx.suspend();
+    // El contexto es compartido con los efectos: se baja solo el ambiente, sin suspenderlo.
+    if (ctx && master) master.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
   }
 
   return {
     setEnabled(value) {
       enabled = value;
+      if (enabled) preferPlaybackSession();
       if (enabled && !paused) start();
       else stop();
     },

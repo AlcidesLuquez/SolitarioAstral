@@ -113,9 +113,9 @@
 
 /* Velocidad "normal" (v2): un poco más lenta que la original, que queda como "rápida". */
 :root[data-speed='normal'] {
-  --motion-fast: 200ms;
-  --motion-medium: 320ms;
-  --motion-slow: 420ms;
+  --motion-fast: 280ms;
+  --motion-medium: 480ms;
+  --motion-slow: 640ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

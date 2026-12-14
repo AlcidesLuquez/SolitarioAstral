@@ -30,6 +30,8 @@ export interface Settings {
   readonly ambientSound: boolean;
   /** Velocidad de las animaciones de cartas: normal (algo más lenta) o rápida (la de 1.x). */
   readonly animationSpeed: 'normal' | 'fast';
+  /** Volumen de los sonidos, de 0 a 1. */
+  readonly volume: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,13 +52,14 @@ export const DEFAULT_SETTINGS: Settings = {
   showScore: false,
   ambientSound: false,
   animationSpeed: 'normal',
+  volume: 0.8,
 };
 
 export function parseSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
   const { locale, autoFoundation, winnableOnly, showTimer, largeIndices, sound } = value;
   const { variant, optionsByVariant, helpSeen, ambience, hemisphere, back, table, orla } = value;
-  const { showScore, ambientSound, animationSpeed } = value;
+  const { showScore, ambientSound, animationSpeed, volume } = value;
   const id = (v: unknown, fallback: string): string =>
     typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : fallback;
   return {
@@ -79,5 +82,9 @@ export function parseSettings(value: unknown): Settings {
     showScore: showScore === true,
     ambientSound: ambientSound === true,
     animationSpeed: animationSpeed === 'fast' ? 'fast' : 'normal',
+    volume:
+      typeof volume === 'number' && Number.isFinite(volume)
+        ? Math.min(1, Math.max(0, volume))
+        : 0.8,
   };
 }

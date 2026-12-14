@@ -208,7 +208,7 @@ export class App {
   private pathProgress: PathProgress;
   /** Partidas por semana (v2). */
   private weekly: WeeklyLog;
-  private readonly ambient = createAmbient();
+  private readonly ambient = createAmbient(() => this.sounds.output());
   /** Repetición de la victoria en curso (temporizador). */
   private replayTimer: number | null = null;
   /** Regla del desafío ya rota en esta partida (se avisa una sola vez). */
@@ -290,6 +290,16 @@ export class App {
     this.board.setLargeIndices(this.settings.largeIndices);
     this.applyCosmetics();
     this.sounds.setEnabled(this.settings.sound);
+    this.sounds.setVolume(this.settings.volume);
+    // iOS solo deja arrancar audio con un gesto: el ambiente guardado como activo vuelve con el
+    // primer toque.
+    document.addEventListener(
+      'pointerdown',
+      () => {
+        if (this.settings.ambientSound) this.ambient.setEnabled(true);
+      },
+      { once: true },
+    );
     this.completeButton.type = 'button';
     this.completeButton.hidden = true;
     this.completeButton.addEventListener('click', () => {
@@ -1676,6 +1686,27 @@ export class App {
       this.sounds.setEnabled(on);
       if (on) this.sounds.place(); // muestra (y desbloquea el audio en iOS con este toque)
     });
+    const volumeField = el('div', 'field');
+    const volumeLabel = el('label', 'field__label', tr.t('volume'));
+    volumeLabel.htmlFor = 'volume-range';
+    const range = el('input', 'volume-range');
+    range.id = 'volume-range';
+    range.type = 'range';
+    range.min = '0';
+    range.max = '100';
+    range.step = '5';
+    range.value = String(Math.round(this.settings.volume * 100));
+    range.addEventListener('input', () => {
+      this.sounds.setVolume(Number(range.value) / 100);
+    });
+    range.addEventListener('change', () => {
+      const volume = Number(range.value) / 100;
+      this.saveSettings({ volume });
+      this.sounds.setVolume(volume);
+      this.sounds.place(); // muestra del nivel elegido
+    });
+    volumeField.append(volumeLabel, range);
+    target.appendChild(volumeField);
     toggle('ambientSound', this.settings.ambientSound, (on) => {
       this.saveSettings({ ambientSound: on });
       this.ambient.setEnabled(on); // este toque desbloquea el audio en iOS

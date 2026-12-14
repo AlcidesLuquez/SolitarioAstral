@@ -192,6 +192,7 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   weeklyChartWeek: 'неделя с {day}: {won} из {played} побед',
   replay: 'Посмотреть повтор',
   replayRunning: 'Повтор: коснись стола, чтобы остановить',
+  volume: 'Громкость',
   ambientSound: 'Фоновый звук (ночной лес)',
   'illegal.foundation-ace': 'Основание начинается с туза.',
   'illegal.foundation-order': 'В основание кладётся следующая карта той же масти.',
