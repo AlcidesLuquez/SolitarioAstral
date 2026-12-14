@@ -6,6 +6,7 @@ import {
   type Card,
   type GameState,
   type LayoutDescriptor,
+  type MoveView,
   type Pile,
   type PileSlot,
   type Suit,
@@ -271,15 +272,44 @@ function autoMoves(state: KlondikeState): KlondikeMove[] {
   return moves;
 }
 
+function describeMove(state: KlondikeState, move: KlondikeMove): MoveView {
+  switch (move.type) {
+    case 'draw': {
+      const stock = pile(state, STOCK)?.cards.length ?? 0;
+      return { from: STOCK, to: WASTE, count: Math.min(state.options.draw, stock), tapPile: STOCK };
+    }
+    case 'recycle':
+      return {
+        from: WASTE,
+        to: STOCK,
+        count: pile(state, WASTE)?.cards.length ?? 0,
+        tapPile: STOCK,
+      };
+    case 'move':
+      return { from: move.from, to: move.to, count: move.count };
+    default:
+      return assertNever(move);
+  }
+}
+
 function layout(options: KlondikeOptions): LayoutDescriptor {
   const top: PileSlot[] = [
-    { pileId: STOCK, kind: 'stock', column: 0, row: 0, fan: 'none' },
+    { pileId: STOCK, kind: 'stock', emptyHint: 'stock', column: 0, row: 0, fan: 'none' },
     options.draw === 3
-      ? { pileId: WASTE, kind: 'waste', column: 1, row: 0, fan: 'right', maxVisibleFan: 3 }
-      : { pileId: WASTE, kind: 'waste', column: 1, row: 0, fan: 'none' },
+      ? {
+          pileId: WASTE,
+          kind: 'waste',
+          emptyHint: 'any',
+          column: 1,
+          row: 0,
+          fan: 'right',
+          maxVisibleFan: 3,
+        }
+      : { pileId: WASTE, kind: 'waste', emptyHint: 'any', column: 1, row: 0, fan: 'none' },
     ...FOUNDATIONS.map((pileId, i): PileSlot => ({
       pileId,
       kind: 'foundation',
+      emptyHint: 'foundation',
       column: 3 + i,
       row: 0,
       fan: 'none',
@@ -288,6 +318,7 @@ function layout(options: KlondikeOptions): LayoutDescriptor {
   const tableau = TABLEAUS.map((pileId, i): PileSlot => ({
     pileId,
     kind: 'tableau',
+    emptyHint: 'king',
     column: i,
     row: 1,
     fan: 'down',
@@ -306,4 +337,5 @@ export const klondikeRules: VariantRules<KlondikeOptions, KlondikeMove> = {
   autoMoves,
   isWon,
   layout,
+  describeMove,
 };

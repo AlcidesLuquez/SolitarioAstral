@@ -358,3 +358,39 @@ describe('integración con el historial', () => {
     );
   });
 });
+
+describe('describeMove (contrato con la UI)', () => {
+  it('robar y reciclar se disparan tocando el mazo', () => {
+    const s = klondike({ stock: '2C 3D', options: { draw: 3 } });
+    expect(rules.describeMove(s, { type: 'draw' })).toEqual({
+      from: STOCK,
+      to: WASTE,
+      count: 2,
+      tapPile: STOCK,
+    });
+    const empty = klondike({ waste: '2C 3D 4H' });
+    expect(rules.describeMove(empty, { type: 'recycle' })).toEqual({
+      from: WASTE,
+      to: STOCK,
+      count: 3,
+      tapPile: STOCK,
+    });
+  });
+
+  it('los moves entre pilas se describen como transferencias', () => {
+    expect(rules.describeMove(klondike({}), move(T(0), T(1), 2))).toEqual({
+      from: T(0),
+      to: T(1),
+      count: 2,
+    });
+  });
+
+  it('el layout indica qué va en cada pila vacía', () => {
+    const hints = Object.fromEntries(
+      rules.layout(KLONDIKE).slots.map((slot) => [slot.pileId, slot.emptyHint]),
+    );
+    expect(hints[STOCK]).toBe('stock');
+    expect(hints[F(0)]).toBe('foundation');
+    expect(hints[T(0)]).toBe('king');
+  });
+});

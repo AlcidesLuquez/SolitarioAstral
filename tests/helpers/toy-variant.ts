@@ -79,12 +79,15 @@ export const toyRules: VariantRules<ToyOptions, ToyMove> = {
   isWon(state) {
     return state.piles[0]?.cards.length === 0;
   },
+  describeMove() {
+    return { from: 'stock', to: 'waste', count: 1, tapPile: 'stock' };
+  },
   layout() {
     return {
       columns: 2,
       slots: [
-        { pileId: 'stock', kind: 'stock', column: 0, row: 0, fan: 'none' },
-        { pileId: 'waste', kind: 'waste', column: 1, row: 0, fan: 'none' },
+        { pileId: 'stock', kind: 'stock', emptyHint: 'stock', column: 0, row: 0, fan: 'none' },
+        { pileId: 'waste', kind: 'waste', emptyHint: 'any', column: 1, row: 0, fan: 'none' },
       ],
     };
   },

@@ -1,0 +1,468 @@
+/**
+ * Renderer genérico de la mesa. Dibuja las pilas que describe el `LayoutDescriptor` y las cartas
+ * del estado, sin saber qué variante es. Las cartas son elementos persistentes (por id): al
+ * cambiar el estado se reposicionan con animaciones FLIP (solo `transform` y `opacity`).
+ */
+import type { Card, EmptyHint, GameState, LayoutDescriptor } from '../engine';
+import { compactThresholdPx, createCardElement, type CardDetail } from '../design/card';
+import { cardName, type Locale } from '../design/labels';
+import { computeGeometry, type Geometry, type Rect } from './geometry';
+import type { Translator } from './i18n';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export type RenderMode = 'instant' | 'animate' | 'deal';
+
+/** Alto que se deja libre abajo para el panel de victoria. */
+const VICTORY_PANEL_RESERVE = 150;
+
+interface CardEl {
+  readonly wrap: HTMLDivElement;
+  readonly inner: HTMLDivElement;
+  faceUp: boolean;
+  detail: CardDetail | null;
+  locale: Locale | null;
+  x: number;
+  y: number;
+  z: number;
+}
+
+const RUNE_OF: Readonly<Record<EmptyHint, string>> = {
+  foundation: 'rune-foundation',
+  king: 'rune-king',
+  any: 'rune-any',
+  stock: 'rune-stock',
+  cell: 'rune-cell',
+};
+
+function cssNumber(style: CSSStyleDeclaration, name: string, fallback: number): number {
+  const value = Number.parseFloat(style.getPropertyValue(name));
+  return Number.isFinite(value) ? value : fallback;
+}
+
+/** Duración de un token (`220ms` o `0.22s`) en milisegundos. */
+function cssDuration(style: CSSStyleDeclaration, name: string, fallback: number): number {
+  const raw = style.getPropertyValue(name).trim();
+  if (raw.endsWith('ms')) return Number.parseFloat(raw);
+  if (raw.endsWith('s')) return Number.parseFloat(raw) * 1000;
+  return fallback;
+}
+
+function translate(x: number, y: number): string {
+  return `translate3d(${String(x)}px, ${String(y)}px, 0)`;
+}
+
+export class Board {
+  readonly element: HTMLDivElement;
+  private readonly slotLayer: HTMLDivElement;
+  private readonly highlightLayer: HTMLDivElement;
+  private readonly cardLayer: HTMLDivElement;
+  private readonly cardEls = new Map<string, CardEl>();
+  private slotEls = new Map<string, HTMLDivElement>();
+  private layout: LayoutDescriptor | null = null;
+  private state: GameState | null = null;
+  private geometry: Geometry | null = null;
+  private translator: Translator;
+
+  constructor(parent: HTMLElement, translator: Translator) {
+    this.translator = translator;
+    this.element = document.createElement('div');
+    this.element.className = 'board';
+    this.element.setAttribute('role', 'group');
+    this.slotLayer = this.layer('board__slots');
+    this.highlightLayer = this.layer('board__highlights');
+    this.cardLayer = this.layer('board__cards');
+    parent.appendChild(this.element);
+    this.updateLabels();
+  }
+
+  private layer(className: string): HTMLDivElement {
+    const el = document.createElement('div');
+    el.className = className;
+    this.element.appendChild(el);
+    return el;
+  }
+
+  get currentGeometry(): Geometry | null {
+    return this.geometry;
+  }
+
+  setTranslator(translator: Translator): void {
+    this.translator = translator;
+    this.updateLabels();
+    if (this.state && this.layout) this.render(this.state, this.layout, 'instant');
+  }
+
+  private updateLabels(): void {
+    this.element.setAttribute('aria-label', this.translator.t('board'));
+  }
+
+  /** Duraciones de los tokens (0 con `prefers-reduced-motion`). */
+  motion(): { fast: number; medium: number; slow: number } {
+    const style = getComputedStyle(document.documentElement);
+    return {
+      fast: cssDuration(style, '--motion-fast', 150),
+      medium: cssDuration(style, '--motion-medium', 220),
+      slow: cssDuration(style, '--motion-slow', 300),
+    };
+  }
+
+  private measure(layout: LayoutDescriptor, state: GameState): Geometry {
+    const style = getComputedStyle(document.documentElement);
+    return computeGeometry(layout, state.piles, {
+      width: this.element.clientWidth,
+      height: this.element.clientHeight,
+      compactBelow: compactThresholdPx(document.documentElement),
+      stripFull: cssNumber(style, '--card-index-strip-full', 0.34),
+      stripCompact: cssNumber(style, '--card-index-strip-compact', 0.31),
+      stripFaceDown: cssNumber(style, '--card-facedown-strip', 0.1),
+    });
+  }
+
+  private ensureSlots(layout: LayoutDescriptor): void {
+    if (this.layout === layout) return;
+    this.slotLayer.replaceChildren();
+    this.slotEls = new Map();
+    for (const slot of layout.slots) {
+      const el = document.createElement('div');
+      el.className = `slot slot--${slot.kind}`;
+      el.dataset['pile'] = slot.pileId;
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'slot__rune');
+      svg.setAttribute('viewBox', slot.emptyHint === 'stock' ? '0 0 30 30' : '0 0 20 30');
+      svg.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS(SVG_NS, 'use');
+      use.setAttribute('href', `#${RUNE_OF[slot.emptyHint]}`);
+      svg.appendChild(use);
+      el.appendChild(svg);
+      this.slotLayer.appendChild(el);
+      this.slotEls.set(slot.pileId, el);
+    }
+    this.layout = layout;
+  }
+
+  private createCardEl(card: Card): CardEl {
+    const wrap = document.createElement('div');
+    wrap.className = 'card-wrap';
+    wrap.dataset['card'] = card.id;
+    const inner = document.createElement('div');
+    inner.className = 'card-inner';
+    wrap.appendChild(inner);
+    this.cardLayer.appendChild(wrap);
+    const el: CardEl = {
+      wrap,
+      inner,
+      faceUp: card.faceUp,
+      detail: null,
+      locale: null,
+      x: 0,
+      y: 0,
+      z: 0,
+    };
+    this.cardEls.set(card.id, el);
+    return el;
+  }
+
+  private paint(el: CardEl, card: Card, detail: CardDetail): void {
+    const locale = this.translator.locale;
+    if (
+      el.detail === detail &&
+      el.locale === locale &&
+      el.faceUp === card.faceUp &&
+      el.inner.firstChild
+    ) {
+      return;
+    }
+    el.inner.replaceChildren(
+      createCardElement(document, {
+        suit: card.suit,
+        rank: card.rank,
+        faceUp: card.faceUp,
+        detail,
+        locale,
+      }),
+    );
+    el.wrap.setAttribute('aria-label', card.faceUp ? cardName(card.suit, card.rank, locale) : '');
+    el.detail = detail;
+    el.locale = locale;
+    el.faceUp = card.faceUp;
+  }
+
+  /** Dibuja el estado. `animate`: FLIP desde la posición anterior; `deal`: desde el mazo. */
+  render(state: GameState, layout: LayoutDescriptor, mode: RenderMode): void {
+    this.ensureSlots(layout);
+    const geometry = this.measure(layout, state);
+    this.geometry = geometry;
+    this.state = state;
+    const { cardW, cardH } = geometry;
+    this.element.style.setProperty('--card-w', `${String(cardW)}px`);
+    this.element.style.setProperty('--card-h', `${String(cardH)}px`);
+
+    for (const [pileId, rect] of geometry.slots) {
+      const el = this.slotEls.get(pileId);
+      if (el) el.style.transform = translate(rect.x, rect.y);
+    }
+
+    const motion = this.motion();
+    const animate = mode !== 'instant' && motion.medium > 0;
+    const seen = new Set<string>();
+    const stockRect = geometry.slots.get('stock') ?? { x: 0, y: 0, w: cardW, h: cardH };
+    let dealOrder = 0;
+
+    for (const pile of state.piles) {
+      pile.cards.forEach((card) => {
+        const place = geometry.cards.get(card.id);
+        if (!place) return;
+        seen.add(card.id);
+        let el = this.cardEls.get(card.id);
+        const isNew = !el;
+        if (!el) el = this.createCardEl(card);
+        const flipped = !isNew && el.faceUp !== card.faceUp;
+        this.paint(el, card, geometry.detail);
+
+        el.wrap.dataset['pile'] = place.pileId;
+        el.wrap.dataset['index'] = String(place.index);
+        el.wrap.classList.toggle('is-face-down', !card.faceUp);
+        el.wrap.classList.toggle('is-buried', place.buried);
+
+        const from =
+          mode === 'deal'
+            ? { x: stockRect.x, y: stockRect.y }
+            : isNew
+              ? null
+              : { x: el.x, y: el.y };
+        const moved = from !== null && (from.x !== place.x || from.y !== place.y);
+        el.x = place.x;
+        el.y = place.y;
+        el.z = place.z;
+        el.wrap.style.transform = translate(place.x, place.y);
+
+        if (animate && moved) {
+          const delay = mode === 'deal' ? dealOrder++ * 14 : 0;
+          el.wrap.style.zIndex = String(10000 + place.z);
+          const anim = el.wrap.animate(
+            [{ transform: translate(from.x, from.y) }, { transform: translate(place.x, place.y) }],
+            {
+              duration: motion.medium,
+              delay,
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              fill: 'backwards',
+            },
+          );
+          const target = el;
+          anim.finished
+            .then(() => {
+              target.wrap.style.zIndex = String(target.z);
+            })
+            .catch(() => {
+              // Animación cancelada por un render posterior: ese render fija el z-index.
+            });
+        } else {
+          el.wrap.style.zIndex = String(place.z);
+        }
+        if (animate && (flipped || (mode === 'deal' && card.faceUp))) {
+          el.inner.animate([{ transform: 'rotateY(90deg)' }, { transform: 'rotateY(0deg)' }], {
+            duration: motion.fast,
+            delay: mode === 'deal' ? dealOrder * 14 : 0,
+            easing: 'ease-out',
+            fill: 'backwards',
+          });
+        }
+      });
+    }
+
+    for (const [id, el] of this.cardEls) {
+      if (!seen.has(id)) {
+        el.wrap.remove();
+        this.cardEls.delete(id);
+      }
+    }
+  }
+
+  /** Pila e índice de la carta bajo un elemento tocado. */
+  hit(target: EventTarget | null): { pileId: string; index: number } | null {
+    if (!(target instanceof Element)) return null;
+    const cardWrap = target.closest<HTMLElement>('.card-wrap');
+    if (cardWrap?.dataset['pile'] !== undefined) {
+      return { pileId: cardWrap.dataset['pile'], index: Number(cardWrap.dataset['index']) };
+    }
+    const slot = target.closest<HTMLElement>('.slot');
+    if (slot?.dataset['pile'] !== undefined) return { pileId: slot.dataset['pile'], index: -1 };
+    return null;
+  }
+
+  /** Elementos de las cartas de una pila desde `index` hacia arriba. */
+  cardsFrom(pileId: string, index: number): HTMLDivElement[] {
+    const pile = this.state?.piles.find((p) => p.id === pileId);
+    if (!pile) return [];
+    return pile.cards
+      .slice(index)
+      .map((c) => this.cardEls.get(c.id)?.wrap)
+      .filter((w): w is HTMLDivElement => w !== undefined);
+  }
+
+  /** Mueve cartas levantadas siguiendo el dedo (sin animación). */
+  dragTo(pileId: string, index: number, dx: number, dy: number): Rect | null {
+    const pile = this.state?.piles.find((p) => p.id === pileId);
+    if (!pile || !this.geometry) return null;
+    const { cardW, cardH } = this.geometry;
+    let lead: Rect | null = null;
+    const lifted = pile.cards.slice(index);
+    for (let i = 0; i < lifted.length; i++) {
+      const el = this.cardEls.get(lifted[i]?.id ?? '');
+      if (!el) continue;
+      el.wrap.style.transform = `${translate(el.x + dx, el.y + dy)} scale(1.04)`;
+      el.wrap.style.zIndex = String(20000 + i);
+      el.wrap.classList.add('is-lifted');
+      lead ??= { x: el.x + dx, y: el.y + dy, w: cardW, h: cardH };
+    }
+    return lead;
+  }
+
+  /** Devuelve cartas levantadas a su lugar con un rebote suave (move ilegal). */
+  settle(pileId: string, index: number, dx: number, dy: number): void {
+    const motion = this.motion();
+    for (const wrap of this.cardsFrom(pileId, index)) {
+      const el = this.cardEls.get(wrap.dataset['card'] ?? '');
+      if (!el) continue;
+      wrap.classList.remove('is-lifted');
+      wrap.style.transform = translate(el.x, el.y);
+      if (motion.medium > 0 && (dx !== 0 || dy !== 0)) {
+        wrap
+          .animate(
+            [
+              { transform: `${translate(el.x + dx, el.y + dy)} scale(1.04)` },
+              { transform: translate(el.x, el.y) },
+            ],
+            { duration: motion.slow, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+          )
+          .finished.then(() => {
+            wrap.style.zIndex = String(el.z);
+          })
+          .catch(() => {
+            // Cancelada por otro render.
+          });
+      } else {
+        wrap.style.zIndex = String(el.z);
+      }
+    }
+  }
+
+  /** Limpia el estado "levantado" antes de un render que mueve las cartas a su destino. */
+  release(pileId: string, index: number): void {
+    for (const wrap of this.cardsFrom(pileId, index)) wrap.classList.remove('is-lifted');
+  }
+
+  /** Sacudida corta: tocar una carta que no tiene adónde ir. */
+  shake(pileId: string, index: number): void {
+    const motion = this.motion();
+    if (motion.fast === 0) return;
+    for (const wrap of this.cardsFrom(pileId, Math.max(0, index))) {
+      wrap.animate(
+        [
+          { translate: '0 0' },
+          { translate: '-4px 0' },
+          { translate: '4px 0' },
+          { translate: '-2px 0' },
+          { translate: '0 0' },
+        ],
+        { duration: motion.slow, easing: 'ease-out' },
+      );
+    }
+  }
+
+  /** Resalta los destinos legales (sobre la carta de arriba de cada pila o su lugar vacío). */
+  highlight(pileIds: readonly string[]): void {
+    this.highlightLayer.replaceChildren();
+    const geometry = this.geometry;
+    const state = this.state;
+    if (!geometry || !state) return;
+    for (const id of pileIds) {
+      const pile = state.piles.find((p) => p.id === id);
+      const top = pile?.cards.at(-1);
+      const place = top ? geometry.cards.get(top.id) : undefined;
+      const rect = place ? { x: place.x, y: place.y } : geometry.slots.get(id);
+      if (!rect) continue;
+      const glow = document.createElement('div');
+      glow.className = 'target-glow';
+      glow.style.transform = translate(rect.x, rect.y);
+      this.highlightLayer.appendChild(glow);
+    }
+  }
+
+  /** Victoria: las cartas se elevan y forman una constelación (una estrella de cinco puntas). */
+  celebrate(): Promise<void> {
+    const motion = this.motion();
+    const geometry = this.geometry;
+    if (!geometry || motion.slow === 0) return Promise.resolve();
+    const w = this.element.clientWidth;
+    const h = this.element.clientHeight;
+    // La estrella ocupa el área libre sobre el panel de victoria (que va abajo).
+    const freeHeight = Math.max(h * 0.5, h - VICTORY_PANEL_RESERVE);
+    const cx = w / 2;
+    const cy = freeHeight * 0.52;
+    const radius = Math.min(w * 0.38, freeHeight * 0.46);
+    // Vértices de una estrella de cinco puntas recorrida como pentagrama.
+    const vertices = [0, 2, 4, 1, 3, 0].map((k) => {
+      const angle = -Math.PI / 2 + (k * 2 * Math.PI) / 5;
+      return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
+    });
+    const els = [...this.cardEls.values()];
+    // Cartas chicas en proporción a la estrella, para que se lea la figura.
+    const scale = Math.min(0.5, (radius * 0.16) / geometry.cardW);
+    const points = els.map((_, i) => {
+      const t = (i / els.length) * 5;
+      const seg = Math.floor(t);
+      const f = t - seg;
+      const a = vertices[seg] ?? { x: cx, y: cy };
+      const b = vertices[seg + 1] ?? a;
+      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    });
+
+    const lines = document.createElementNS(SVG_NS, 'svg');
+    lines.setAttribute('class', 'victory-lines');
+    lines.setAttribute('viewBox', `0 0 ${String(w)} ${String(h)}`);
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute(
+      'd',
+      `M${vertices.map((v) => `${v.x.toFixed(1)} ${v.y.toFixed(1)}`).join(' L')}`,
+    );
+    lines.appendChild(path);
+    this.highlightLayer.replaceChildren(lines);
+
+    const animations = els.map((el, i) => {
+      const p = points[i] ?? { x: cx, y: cy };
+      // `.card-wrap` escala desde su esquina superior izquierda (transform-origin: 0 0).
+      const tx = p.x - (geometry.cardW * scale) / 2;
+      const ty = p.y - (geometry.cardH * scale) / 2;
+      const end = `${translate(tx, ty)} scale(${String(scale)})`;
+      el.wrap.style.zIndex = String(30000 + i);
+      return el.wrap.animate(
+        [
+          { transform: translate(el.x, el.y) },
+          { transform: `${translate(el.x, el.y - h * 0.12)} scale(0.8)`, offset: 0.35 },
+          { transform: end },
+        ],
+        {
+          duration: motion.slow * 4,
+          delay: i * 18,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards',
+        },
+      ).finished;
+    });
+    return Promise.all(animations).then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+
+  /** Termina la celebración y vuelve las cartas a su lugar. */
+  clearCelebration(): void {
+    this.highlightLayer.replaceChildren();
+    for (const el of this.cardEls.values()) {
+      for (const anim of el.wrap.getAnimations()) anim.cancel();
+      el.wrap.style.zIndex = String(el.z);
+    }
+  }
+}

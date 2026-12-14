@@ -52,9 +52,16 @@ export interface BaseMove {
 /** Cómo se despliegan las cartas de una pila en la mesa. */
 export type PileFan = 'none' | 'down' | 'right';
 
+/**
+ * Qué indica una pila vacía (el renderer dibuja una runa tenue):
+ * fundación (As), solo Rey, cualquier carta, mazo o celda libre.
+ */
+export type EmptyHint = 'foundation' | 'king' | 'any' | 'stock' | 'cell';
+
 export interface PileSlot {
   readonly pileId: string;
   readonly kind: PileKind;
+  readonly emptyHint: EmptyHint;
   /** Posición en una grilla abstracta, en unidades de "ancho de carta" (columna) y "fila". */
   readonly column: number;
   readonly row: number;
@@ -82,6 +89,21 @@ export type OptionsResult<TOptions> =
   | { readonly ok: true; readonly options: TOptions }
   | { readonly ok: false; readonly errors: readonly OptionsError[] };
 
+/**
+ * Descripción genérica de un move para la UI, sin conocer la variante: qué cartas salen de qué
+ * pila y adónde van. Así el renderer traduce toques y arrastres a moves concretos.
+ */
+export interface MoveView {
+  /** Pila de la que salen las cartas (de arriba). */
+  readonly from: string;
+  /** Pila a la que llegan; `null` si van a varias (p. ej. repartir en Spider). */
+  readonly to: string | null;
+  /** Cuántas cartas se mueven. */
+  readonly count: number;
+  /** Moves "de pila" (robar, reciclar, repartir): se disparan tocando esta pila. */
+  readonly tapPile?: string;
+}
+
 export interface VariantRules<TOptions, TMove extends BaseMove> {
   /** Identificador estable (`klondike`, `spider`, `freecell`); clave de i18n en la UI. */
   readonly id: string;
@@ -97,6 +119,8 @@ export interface VariantRules<TOptions, TMove extends BaseMove> {
   autoMoves(state: GameState<TOptions>): readonly TMove[];
   isWon(state: GameState<TOptions>): boolean;
   layout(options: TOptions): LayoutDescriptor;
+  /** Precondición: `isLegal(state, move)`. */
+  describeMove(state: GameState<TOptions>, move: TMove): MoveView;
 }
 
 /** Para `switch` exhaustivos sobre uniones discriminadas. */

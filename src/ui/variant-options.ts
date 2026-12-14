@@ -1,0 +1,46 @@
+/**
+ * Opciones de cada variante tal como se muestran en la UI (controles segmentados). Las opciones
+ * siempre se validan con `validateOptions` de la variante antes de usarse.
+ */
+import type { Translator } from './i18n';
+
+export interface OptionChoice {
+  readonly value: string | number;
+  label(tr: Translator): string;
+}
+
+export interface OptionField {
+  readonly key: string;
+  label(tr: Translator): string;
+  readonly choices: readonly OptionChoice[];
+}
+
+const KLONDIKE_FIELDS: readonly OptionField[] = [
+  {
+    key: 'draw',
+    label: (tr) => tr.t('draw'),
+    choices: [
+      { value: 1, label: (tr) => tr.t('draw1') },
+      { value: 3, label: (tr) => tr.t('draw3') },
+    ],
+  },
+  {
+    key: 'redeals',
+    label: (tr) => tr.t('redeals'),
+    choices: [
+      { value: 'unlimited', label: (tr) => tr.t('unlimited') },
+      { value: 3, label: (tr) => tr.plural('redealsCount', 3) },
+      { value: 1, label: (tr) => tr.plural('redealsCount', 1) },
+      { value: 0, label: () => '0' },
+    ],
+  },
+];
+
+export function optionFields(variantId: string): readonly OptionField[] {
+  switch (variantId) {
+    case 'klondike':
+      return KLONDIKE_FIELDS;
+    default:
+      return [];
+  }
+}

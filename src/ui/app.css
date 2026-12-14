@@ -1,0 +1,413 @@
+/* Estructura de la app, controles y adaptaciones de iOS. Valores desde tokens.css. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  font-family: var(--font-ui);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app {
+  box-sizing: border-box;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'status' 'board' 'controls';
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* --- Estado: variante, semilla y movimientos --- */
+.status {
+  grid-area: status;
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: center;
+  padding: var(--space-1) var(--space-3) 0;
+  font-size: 0.8rem;
+  color: var(--text-on-table-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.status__variant {
+  font-family: var(--font-title);
+  font-size: 1rem;
+  color: var(--accent-gold-bright);
+  letter-spacing: 0.03em;
+}
+.status__seed {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* --- Mesa --- */
+.board-host {
+  grid-area: board;
+  position: relative;
+  min-height: 0;
+}
+.board {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+.board__slots,
+.board__highlights,
+.board__cards {
+  position: absolute;
+  inset: 0;
+}
+.board__highlights {
+  pointer-events: none;
+  z-index: 1;
+}
+.board__cards {
+  z-index: 2;
+  pointer-events: none;
+}
+.board .slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  box-sizing: border-box;
+}
+.card-wrap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform-origin: 0 0;
+  perspective: 600px;
+  pointer-events: auto;
+  will-change: transform;
+}
+.card-inner {
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.card-wrap .card {
+  width: 100%;
+  height: 100%;
+}
+.card-wrap.is-buried .card {
+  box-shadow: none;
+}
+.card-wrap.is-lifted .card {
+  box-shadow: var(--shadow-card-lifted);
+}
+.target-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  border-radius: var(--card-radius);
+  box-shadow: var(--glow-legal-target);
+  animation: glow-in var(--motion-fast) var(--ease-out) both;
+}
+@keyframes glow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Barra de controles (abajo, al alcance del pulgar) --- */
+.controls {
+  grid-area: controls;
+  display: flex;
+  justify-content: space-around;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgb(5 10 25 / 0.75), rgb(5 10 25 / 0));
+}
+.control,
+.icon-button {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-on-table);
+  font: inherit;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.control {
+  flex: 1;
+  max-width: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.72rem;
+}
+.control:active,
+.icon-button:active {
+  background: color-mix(in srgb, var(--accent-gold) 22%, transparent);
+}
+.control:disabled {
+  opacity: 0.35;
+}
+.control:focus-visible,
+.icon-button:focus-visible,
+.button:focus-visible,
+.segmented__option:focus-visible {
+  outline: 2px solid var(--accent-gold-bright);
+  outline-offset: 2px;
+}
+.icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon .icon__fill {
+  fill: var(--accent-gold-bright);
+  stroke: none;
+}
+
+/* Horizontal en teléfono: los controles pasan al costado derecho para ganar alto. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'status controls' 'board controls';
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .controls {
+    flex-direction: column;
+    justify-content: center;
+    padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) var(--space-2)
+      var(--space-2);
+    background: linear-gradient(to left, rgb(5 10 25 / 0.7), rgb(5 10 25 / 0));
+  }
+  .control {
+    flex: none;
+  }
+}
+
+/* --- Hoja de opciones --- */
+.sheet {
+  box-sizing: border-box;
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--night-deep);
+  color: var(--text-on-table);
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 0.5);
+  overscroll-behavior: contain;
+}
+.sheet::backdrop {
+  background: rgb(3 6 16 / 0.55);
+}
+.sheet[open] {
+  animation: sheet-in var(--motion-slow) var(--ease-out);
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.sheet__content {
+  padding: var(--space-3) max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-6), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheet__title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.5rem;
+  color: var(--accent-gold-bright);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.field__label {
+  font-size: 0.85rem;
+  color: var(--text-on-table-muted);
+}
+.field__hint {
+  font-size: 0.8rem;
+  color: var(--text-on-table-muted);
+  margin: 0;
+  min-height: 1em;
+}
+.field__hint--error {
+  color: var(--accent-gold-bright);
+}
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--night) 80%, black);
+}
+.segmented__option {
+  flex: 1 1 auto;
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-control) - 3px);
+  background: transparent;
+  color: var(--text-on-table);
+  font: inherit;
+  font-size: 0.95rem;
+  touch-action: manipulation;
+}
+.segmented__option[aria-pressed='true'] {
+  background: var(--accent-gold);
+  color: var(--night-deep);
+  font-weight: 600;
+}
+.button {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 65%, transparent);
+  background: color-mix(in srgb, var(--night) 70%, transparent);
+  color: var(--text-on-table);
+  font: inherit;
+  font-size: 1rem;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.button--primary {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold-bright);
+  color: var(--night-deep);
+  font-weight: 600;
+}
+.seed-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.seed-value {
+  flex: 1;
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-gold-bright);
+  user-select: all;
+  -webkit-user-select: all;
+}
+.seed-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch-target-min);
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in srgb, var(--accent-silver) 45%, transparent);
+  background: var(--night);
+  color: var(--text-on-table);
+  font: inherit;
+  font-size: 16px; /* 16px o más: Safari no hace zoom al enfocar */
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.seed-input[aria-invalid='true'] {
+  border-color: var(--accent-gold-bright);
+}
+
+/* --- Victoria --- */
+.victory {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-items: end center;
+  padding: 0 var(--space-4) calc(env(safe-area-inset-bottom) + 76px);
+  pointer-events: none;
+  z-index: 50;
+}
+.victory.is-open {
+  display: grid;
+}
+.victory__panel {
+  pointer-events: auto;
+  text-align: center;
+  padding: var(--space-4) var(--space-6);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--night-deep) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 55%, transparent);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+  animation: sheet-in var(--motion-slow) var(--ease-out);
+}
+.victory__title {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 2rem;
+  color: var(--accent-gold-bright);
+}
+.victory__body {
+  margin: 0 0 var(--space-3);
+  color: var(--text-on-table);
+}
+.victory-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--night-star);
+  stroke-width: 1.2;
+  stroke-opacity: 0.55;
+  stroke-dasharray: 2000;
+  stroke-dashoffset: 2000;
+  animation: draw-lines calc(var(--motion-slow) * 6) var(--ease-out) forwards;
+}
+@keyframes draw-lines {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .victory {
+    padding-bottom: calc(env(safe-area-inset-bottom) + var(--space-2));
+  }
+  .victory__panel {
+    padding: var(--space-2) var(--space-6) var(--space-3);
+  }
+  .victory__title {
+    font-size: 1.6rem;
+  }
+}

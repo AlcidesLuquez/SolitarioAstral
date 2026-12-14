@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 3** — sistema visual de cartas (pendiente de aprobación en el iPhone). El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 4** — Klondike jugable en el navegador. El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -110,6 +110,28 @@ son Т/В/Д/К en lugar de A/J/Q/K.
   tiara lunar (Oráculo), K = corona de astas (Rey del bosque).
 - **Fuentes OFL autoalojadas** con subconjuntos latino y cirílico: Cormorant (títulos) y Fira Sans
   Condensed (índices y UI). Licencias en `src/design/fonts`.
+
+## Interfaz (`src/ui`)
+
+- **Renderer genérico** (`board.ts` + `geometry.ts`): dibuja las pilas del `LayoutDescriptor`
+  sin saber qué variante es.
+  - El ancho de carta se ajusta al ancho y al alto de la pantalla, y define el nivel de detalle.
+  - Las cartas son elementos persistentes que se mueven con animaciones FLIP (Web Animations
+    API, solo `transform`).
+- **Sesión** (`session.ts`, sin DOM y con tests): traduce toques y arrastres a moves mediante
+  `describeMove` de la variante.
+  - Al tocar, la carta va al mejor destino: fundación, columna con cartas, celda, columna vacía.
+  - Después de cada move suben solas las cartas seguras (se puede apagar).
+  - Deshacer revierte el move junto con sus subidas automáticas.
+- **Interacción**: Pointer Events. Al tocar se resaltan los destinos legales. Un arrastre a un
+  lugar ilegal vuelve con rebote; una carta sin destino se sacude. No hay modales de error.
+- **Controles**: Nueva, Deshacer, Rehacer y Opciones. Van abajo en vertical y al costado en
+  horizontal. En Opciones están la variante, las opciones de juego, las subidas automáticas, la
+  semilla (copiar o ingresar) y el idioma.
+- **Idioma**: se detecta del dispositivo (ruso si está entre sus idiomas; si no, español) y se
+  cambia en Opciones. Los textos están en `src/ui/i18n`, tipados.
+- **iOS**: `100dvh`, `safe-area-inset`, sin zoom por doble toque, sin rebote ni callout,
+  objetivos táctiles de 44px y campos de 16px.
 
 ## Decisiones de tooling
 
