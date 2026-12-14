@@ -14,6 +14,8 @@ export interface Settings {
   readonly variant: string;
   /** Últimas opciones elegidas por variante (sin validar: las valida cada variante). */
   readonly optionsByVariant: Readonly<Record<string, unknown>>;
+  /** Variantes cuya ayuda de práctica ya se mostró sola una vez. */
+  readonly helpSeen: readonly string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,12 +27,13 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: false,
   variant: 'klondike',
   optionsByVariant: {},
+  helpSeen: [],
 };
 
 export function parseSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
   const { locale, autoFoundation, winnableOnly, showTimer, largeIndices, sound } = value;
-  const { variant, optionsByVariant } = value;
+  const { variant, optionsByVariant, helpSeen } = value;
   return {
     locale: locale === 'es' || locale === 'ru' ? locale : null,
     autoFoundation: typeof autoFoundation === 'boolean' ? autoFoundation : true,
@@ -40,5 +43,8 @@ export function parseSettings(value: unknown): Settings {
     sound: sound === true,
     variant: typeof variant === 'string' ? variant : DEFAULT_SETTINGS.variant,
     optionsByVariant: isRecord(optionsByVariant) ? optionsByVariant : {},
+    helpSeen: Array.isArray(helpSeen)
+      ? helpSeen.filter((v): v is string => typeof v === 'string')
+      : [],
   };
 }

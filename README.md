@@ -20,7 +20,8 @@ saber si el reparto es justo. Este juego es lo contrario:
   (sfc32), y el código está acá para revisarlo.
 - **Las manos son aleatorias de verdad.** Como con un mazo real, algunas no tienen solución.
   Para aprender existe el **modo práctica** (en Opciones), que reparte solo manos que un solver
-  verificó como ganables y lleva sus estadísticas aparte.
+  verificó como ganables, explica las reglas y da consejos de cada juego, y lleva sus
+  estadísticas aparte.
 
 ## Qué tiene
 

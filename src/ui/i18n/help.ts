@@ -1,0 +1,164 @@
+/**
+ * Reglas y consejos de cada juego, para el modo práctica. Texto plano (se inserta con
+ * textContent). Las reglas tienen que coincidir con el motor: si cambia una regla, cambia acá.
+ */
+import type { Locale } from '../../design/labels';
+
+export interface VariantHelp {
+  readonly goal: string;
+  readonly rules: readonly string[];
+  readonly tips: readonly string[];
+}
+
+export interface HelpText {
+  readonly title: string;
+  readonly goalHeading: string;
+  readonly rulesHeading: string;
+  readonly tipsHeading: string;
+  readonly controlsHeading: string;
+  readonly controls: readonly string[];
+  readonly gotIt: string;
+  readonly variants: Readonly<Record<'klondike' | 'spider' | 'freecell', VariantHelp>>;
+}
+
+const es: HelpText = {
+  title: 'Cómo jugar',
+  goalHeading: 'Objetivo',
+  rulesHeading: 'Reglas',
+  tipsHeading: 'Consejos',
+  controlsHeading: 'Controles',
+  controls: [
+    'Tocá una carta y va sola al mejor lugar. También podés arrastrarla: se iluminan los lugares donde puede ir.',
+    'Deshacer y Rehacer no tienen límite: en práctica, probar y volver atrás es la mejor forma de aprender.',
+    'Pista muestra la jugada que haría el solver.',
+    'Las manos de práctica están verificadas: siempre hay una forma de ganar.',
+  ],
+  gotIt: 'Entendido',
+  variants: {
+    klondike: {
+      goal: 'Subir las 52 cartas a las 4 fundaciones (arriba a la derecha), una por palo, en orden del As al Rey.',
+      rules: [
+        'En las columnas, las cartas van en orden descendente y alternando colores: un 6 negro sobre un 7 rojo.',
+        'Se puede mover un grupo ordenado entero de una columna a otra.',
+        'En una columna vacía solo puede ir un Rey (solo o con su grupo).',
+        'Cuando una carta boca abajo queda libre, se da vuelta.',
+        'Tocá el mazo (arriba a la izquierda) para robar. Cuando se termina, tocalo para volver a usar el descarte, según la opción "Vueltas al mazo".',
+        'La carta de arriba del descarte se puede jugar a una columna o a una fundación.',
+      ],
+      tips: [
+        'Prioridad: dar vuelta las cartas tapadas, sobre todo en las columnas más largas.',
+        'No vacíes una columna si no tenés un Rey para ponerle.',
+        'Antes de robar, mirá si hay jugadas en la mesa.',
+        'Una carta en la fundación también se puede bajar a una columna si la necesitás de apoyo.',
+      ],
+    },
+    freecell: {
+      goal: 'Subir las 52 cartas a las 4 fundaciones, una por palo, en orden del As al Rey. Todas las cartas están a la vista desde el principio.',
+      rules: [
+        'En las columnas, las cartas van en orden descendente y alternando colores.',
+        'Las celdas libres (arriba a la izquierda) guardan una carta cualquiera cada una.',
+        'En una columna vacía puede ir cualquier carta.',
+        'Se mueve una carta por vez, pero el juego mueve grupos ordenados si alcanzan los lugares libres: (celdas libres + 1) × 2 por cada columna vacía.',
+        'Las cartas que suben a la fundación no vuelven a la mesa.',
+      ],
+      tips: [
+        'Casi todas las manos tienen solución: pensá antes de jugar.',
+        'Las celdas son valiosas: no las llenes sin un plan para vaciarlas.',
+        'Una columna vacía vale más que una celda: te deja mover grupos el doble de largos.',
+        'Buscá dónde están los Ases y liberalos primero.',
+      ],
+    },
+    spider: {
+      goal: 'Armar 8 escaleras completas, del Rey al As y del mismo palo. Cada escalera completa se retira sola.',
+      rules: [
+        'Una carta puede ir sobre otra de un valor más alto, sin importar el palo: un 6 sobre cualquier 7.',
+        'Solo se mueven en grupo las escaleras del mismo palo.',
+        'En una columna vacía puede ir cualquier carta o grupo.',
+        'Cuando una carta boca abajo queda libre, se da vuelta.',
+        'Tocá el mazo para repartir una carta a cada columna. No se puede si hay columnas vacías (salvo con la opción "Repartir con columnas vacías").',
+      ],
+      tips: [
+        'Siempre que puedas, apilá cartas del mismo palo: mezclar palos traba los grupos.',
+        'Prioridad: dar vuelta las cartas tapadas y vaciar columnas.',
+        'Antes de repartir, ordená todo lo posible: el reparto tapa cada columna.',
+        'Para aprender, empezá con 1 palo.',
+      ],
+    },
+  },
+};
+
+const ru: HelpText = {
+  title: 'Как играть',
+  goalHeading: 'Цель',
+  rulesHeading: 'Правила',
+  tipsHeading: 'Советы',
+  controlsHeading: 'Управление',
+  controls: [
+    'Нажмите на карту — она сама перейдёт на лучшее место. Карту можно и перетащить: подсветятся места, куда её можно положить.',
+    'Отмена и повтор ходов без ограничений: в тренировке пробовать и возвращаться — лучший способ научиться.',
+    'Подсказка показывает ход, который сделал бы решатель.',
+    'Тренировочные расклады проверены: у них всегда есть решение.',
+    'Т — туз, В — валет, Д — дама, К — король.',
+  ],
+  gotIt: 'Понятно',
+  variants: {
+    klondike: {
+      goal: 'Собрать все 52 карты в 4 дома (вверху справа), по одной на масть, от туза до короля.',
+      rules: [
+        'В столбцах карты кладутся по убыванию с чередованием цвета: чёрная 6 на красную 7.',
+        'Упорядоченную группу можно переложить в другой столбец целиком.',
+        'В пустой столбец можно положить только короля (одного или с его группой).',
+        'Когда закрытая карта освобождается, она переворачивается.',
+        'Нажмите на колоду (вверху слева), чтобы взять карту. Когда она кончится, нажмите ещё раз, чтобы снова использовать сброс — по настройке «Проходы по колоде».',
+        'Верхнюю карту сброса можно сыграть в столбец или в дом.',
+      ],
+      tips: [
+        'Главное — открывать закрытые карты, особенно в длинных столбцах.',
+        'Не освобождайте столбец, если нет короля, которого туда положить.',
+        'Прежде чем брать из колоды, поищите ходы на столе.',
+        'Карту из дома можно вернуть в столбец, если она нужна как опора.',
+      ],
+    },
+    freecell: {
+      goal: 'Собрать все 52 карты в 4 дома, по одной на масть, от туза до короля. Все карты открыты с самого начала.',
+      rules: [
+        'В столбцах карты кладутся по убыванию с чередованием цвета.',
+        'В свободные ячейки (вверху слева) можно положить по одной любой карте.',
+        'В пустой столбец можно положить любую карту.',
+        'Карты перекладываются по одной, но игра переносит упорядоченные группы, если хватает свободных мест: (свободные ячейки + 1) × 2 за каждый пустой столбец.',
+        'Карты из домов на стол не возвращаются.',
+      ],
+      tips: [
+        'Почти все расклады решаемы: думайте, прежде чем ходить.',
+        'Ячейки ценны: не занимайте их без плана, как их освободить.',
+        'Пустой столбец ценнее ячейки: он вдвое увеличивает переносимую группу.',
+        'Найдите тузов и освободите их первыми.',
+      ],
+    },
+    spider: {
+      goal: 'Собрать 8 полных рядов от короля до туза одной масти. Полный ряд убирается сам.',
+      rules: [
+        'Карту можно положить на карту на единицу старше любой масти: 6 на любую 7.',
+        'Группой переносятся только ряды одной масти.',
+        'В пустой столбец можно положить любую карту или группу.',
+        'Когда закрытая карта освобождается, она переворачивается.',
+        'Нажмите на колоду, чтобы сдать по карте в каждый столбец. Нельзя, если есть пустые столбцы (кроме настройки «Сдавать при пустых столбцах»).',
+      ],
+      tips: [
+        'По возможности собирайте карты одной масти: смешанные масти мешают переносить группы.',
+        'Главное — открывать закрытые карты и освобождать столбцы.',
+        'Перед сдачей наведите порядок: сдача закрывает каждый столбец.',
+        'Для начала играйте с 1 мастью.',
+      ],
+    },
+  },
+};
+
+export const HELP: Readonly<Record<Locale, HelpText>> = { es, ru };
+
+export function helpFor(locale: Locale, variant: string): VariantHelp | null {
+  const variants = HELP[locale].variants;
+  return variant === 'klondike' || variant === 'spider' || variant === 'freecell'
+    ? variants[variant]
+    : null;
+}

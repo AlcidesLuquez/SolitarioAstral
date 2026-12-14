@@ -227,6 +227,19 @@ manos que el solver verificó como ganables, y sus estadísticas se llevan apart
   `FIND_SEEDS=80 npx vitest run find-winnable-seeds`, que tarda varios minutos. La salida se
   pega en `verified-seeds.ts`.
 
+### Cómo jugar (modo práctica)
+
+Reglas, consejos y controles de cada juego en `src/ui/i18n/help.ts`, en español y en ruso. Si
+cambia una regla del motor, hay que cambiar el texto. Se abre:
+
+- sola, la primera vez que se juega una partida de práctica de cada juego (`helpSeen` en las
+  preferencias);
+- tocando "✦ práctica" en la barra de estado;
+- con el link "Cómo jugar" debajo de "Modo práctica" en Opciones.
+
+Un test verifica que cada variante tenga ayuda en los dos idiomas, con la misma cantidad de
+reglas y consejos.
+
 ## PWA y persistencia (`src/pwa`)
 
 - **Instalación**: `manifest.webmanifest` (standalone) e íconos en `public/icons`. El ícono

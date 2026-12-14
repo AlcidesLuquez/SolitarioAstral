@@ -54,7 +54,21 @@ body {
   display: none;
 }
 .status__badge {
+  position: relative;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  background: none;
   color: var(--accent-gold-bright);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* El dibujo es chico, el área táctil no: llega a 44 px sin agrandar la barra. */
+.status__badge::after {
+  content: '';
+  position: absolute;
+  inset: -14px -6px;
 }
 .status__badge[hidden] {
   display: none;
@@ -364,6 +378,53 @@ body {
   font-size: 1rem;
   touch-action: manipulation;
   cursor: pointer;
+}
+.link-button {
+  align-self: flex-start;
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-gold-bright);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* Cómo jugar (modo práctica) */
+.help .sheet__content {
+  overflow-y: auto;
+  max-height: 88dvh;
+  box-sizing: border-box;
+}
+.help__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.help__heading {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.15rem;
+  color: var(--accent-gold-bright);
+}
+.help__goal {
+  margin: 0;
+  line-height: 1.45;
+}
+.help__list {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  line-height: 1.45;
+}
+.help__list li::marker {
+  color: var(--accent-gold);
 }
 .button--primary {
   background: var(--accent-gold);

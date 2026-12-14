@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createTranslator, detectLocale } from '../../src/ui/i18n';
 import { es } from '../../src/ui/i18n/es';
 import { ru } from '../../src/ui/i18n/ru';
+import { HELP, helpFor } from '../../src/ui/i18n/help';
+import { variantRegistry } from '../../src/engine';
 
 describe('i18n', () => {
   it('detecta ruso si el dispositivo lo tiene entre sus idiomas; si no, español', () => {
@@ -10,6 +12,20 @@ describe('i18n', () => {
     expect(detectLocale(['es-AR'])).toBe('es');
     expect(detectLocale(['en-US'])).toBe('es');
     expect(detectLocale([])).toBe('es');
+  });
+
+  it('cada variante del registro tiene nombre y ayuda de práctica en los dos idiomas', () => {
+    for (const id of variantRegistry.ids) {
+      expect(Object.keys(es)).toContain(`variant.${id}`);
+      const helpEs = helpFor('es', id);
+      const helpRu = helpFor('ru', id);
+      expect(helpEs).not.toBeNull();
+      expect(helpRu).not.toBeNull();
+      // Misma estructura: cada regla y consejo está traducido.
+      expect(helpRu?.rules.length).toBe(helpEs?.rules.length);
+      expect(helpRu?.tips.length).toBe(helpEs?.tips.length);
+    }
+    expect(HELP.ru.controls.length).toBeGreaterThanOrEqual(HELP.es.controls.length);
   });
 
   it('el ruso tiene exactamente las mismas claves que el español, sin textos vacíos', () => {

@@ -16,6 +16,7 @@ import { createTranslator, type Locale, type MessageKey, type Translator } from 
 import { icon, type IconName } from './icons';
 import { attachInput } from './input';
 import { attachKeyboard } from './keyboard';
+import { HELP, helpFor } from './i18n/help';
 import { randomSeed } from './seed';
 import { SolverClient } from './solver-client';
 import { createSounds } from './sound';
@@ -59,6 +60,12 @@ function sessionFor(variantId: string, init: SessionInit): Session {
   }
 }
 
+/** Nombre de una variante del registro en el idioma actual. */
+function variantName(tr: Translator, id: string): string {
+  // Cada id del registro tiene su clave `variant.<id>` en es.ts y ru.ts (lo verifica un test).
+  return tr.t(`variant.${id}` as MessageKey);
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = '',
@@ -83,7 +90,8 @@ export class App {
   private readonly root: HTMLElement;
   private readonly statusVariant = el('span', 'status__variant');
   private readonly statusSeed = el('span', 'status__seed');
-  private readonly statusBadge = el('span', 'status__badge');
+  /** "✦ práctica": botón que abre las reglas y consejos del juego. */
+  private readonly statusBadge = el('button', 'status__badge');
   private readonly statusMoves = el('span', 'status__moves');
   private readonly statusTimer = el('span', 'status__timer');
   private readonly completeButton = el('button', 'complete-button');
@@ -95,6 +103,7 @@ export class App {
   private hintPending = false;
   private readonly controls = new Map<string, ControlButton>();
   private readonly sheet = el('dialog', 'sheet');
+  private readonly help = el('dialog', 'sheet help');
   private readonly victory = el('div', 'victory');
   private pending: number[] = [];
   private pendingFinal: { step: Step } | null = null;
@@ -133,7 +142,14 @@ export class App {
     );
     const boardHost = el('main', 'board-host');
     const nav = el('nav', 'controls');
-    root.append(status, boardHost, nav, this.sheet, this.victory);
+    root.append(status, boardHost, nav, this.sheet, this.help, this.victory);
+    this.statusBadge.type = 'button';
+    this.statusBadge.addEventListener('click', () => {
+      this.openHelp(this.session.variantId);
+    });
+    this.help.addEventListener('click', (event) => {
+      if (event.target === this.help) this.help.close(); // toque fuera de la hoja
+    });
 
     this.board = new Board(boardHost, this.tr);
     this.board.setLargeIndices(this.settings.largeIndices);
@@ -200,12 +216,12 @@ export class App {
       announce: (text) => {
         this.announcer.textContent = text;
       },
-      blocked: () => this.sheet.open,
+      blocked: () => this.sheet.open || this.help.open,
     });
 
     // Deshacer: Ctrl+Z (Cmd+Z). Rehacer: Ctrl+Shift+Z o Ctrl+Y.
     document.addEventListener('keydown', (event) => {
-      if (!(event.ctrlKey || event.metaKey) || this.sheet.open) return;
+      if (!(event.ctrlKey || event.metaKey) || this.sheet.open || this.help.open) return;
       const key = event.key.toLowerCase();
       if (key !== 'z' && key !== 'y') return;
       event.preventDefault();
@@ -260,7 +276,7 @@ export class App {
 
   private updateStatus(): void {
     const state = this.session.state;
-    this.statusVariant.textContent = this.tr.t(`variant.${this.session.variantId}` as MessageKey);
+    this.statusVariant.textContent = variantName(this.tr, this.session.variantId);
     this.statusSeed.textContent = this.searching
       ? this.tr.t('searchingWinnable')
       : formatSeed(this.session.seed);
@@ -538,6 +554,70 @@ export class App {
     });
     this.board.render(this.session.state, this.session.layout, 'deal');
     this.updateStatus();
+    // Primera partida de práctica de cada juego: las reglas y consejos se abren solos.
+    if (verified && !this.settings.helpSeen.includes(variantId)) {
+      this.saveSettings({ helpSeen: [...this.settings.helpSeen, variantId] });
+      this.openHelp(variantId);
+    }
+  }
+
+  /* ---------------- Cómo jugar (modo práctica) ---------------- */
+
+  private openHelp(variantId: string): void {
+    if (this.sheet.open) this.sheet.close();
+    const tr = this.tr;
+    const text = HELP[tr.locale];
+    const content = el('div', 'sheet__content');
+    const header = el('div', 'sheet__header');
+    const title = el('h2', 'sheet__title', text.title);
+    const close = el('button', 'icon-button');
+    close.type = 'button';
+    close.setAttribute('aria-label', tr.t('close'));
+    close.appendChild(icon('close'));
+    close.addEventListener('click', () => {
+      this.help.close();
+    });
+    header.append(title, close);
+
+    const body = el('div', 'help__body');
+    const section = (heading: string, items: readonly string[], ordered = false): HTMLElement => {
+      const wrap = el('section', 'help__section');
+      const list = el(ordered ? 'ol' : 'ul', 'help__list');
+      for (const item of items) list.appendChild(el('li', '', item));
+      wrap.append(el('h3', 'help__heading', heading), list);
+      return wrap;
+    };
+    const renderBody = (id: string): void => {
+      const variant = helpFor(tr.locale, id);
+      body.replaceChildren();
+      if (!variant) return;
+      const goal = el('section', 'help__section');
+      goal.append(el('h3', 'help__heading', text.goalHeading), el('p', 'help__goal', variant.goal));
+      body.append(
+        goal,
+        section(text.rulesHeading, variant.rules),
+        section(text.tipsHeading, variant.tips),
+        section(text.controlsHeading, text.controls),
+      );
+    };
+    const picker = this.segmented(
+      tr.t('game'),
+      variantRegistry.ids.map((id) => ({ value: id, label: variantName(tr, id) })),
+      variantId,
+      (id) => {
+        renderBody(id);
+      },
+    );
+    const done = el('button', 'button button--primary', text.gotIt);
+    done.type = 'button';
+    done.addEventListener('click', () => {
+      this.help.close();
+    });
+    renderBody(variantId);
+    content.append(header, picker, body, done);
+    this.help.replaceChildren(content);
+    this.help.showModal();
+    content.scrollTop = 0;
   }
 
   setLocale(locale: Locale): void {
@@ -674,7 +754,7 @@ export class App {
         tr.t('game'),
         variantRegistry.ids.map((id) => ({
           value: id,
-          label: tr.t(`variant.${id}` as MessageKey),
+          label: variantName(tr, id),
         })),
         draftVariant,
         (value) => {
@@ -713,6 +793,12 @@ export class App {
       },
     );
     winnable.appendChild(el('p', 'field__hint', tr.t('winnableHelp')));
+    const howTo = el('button', 'link-button', HELP[tr.locale].title);
+    howTo.type = 'button';
+    howTo.addEventListener('click', () => {
+      this.openHelp(draftVariant);
+    });
+    winnable.appendChild(howTo);
     content.appendChild(winnable);
 
     content.appendChild(
