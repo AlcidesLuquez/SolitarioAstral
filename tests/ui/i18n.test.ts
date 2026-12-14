@@ -6,6 +6,7 @@ import { HELP, helpFor } from '../../src/ui/i18n/help';
 import { variantRegistry } from '../../src/engine';
 import { ACHIEVEMENTS, CONSTELLATIONS } from '../../src/pwa/achievements';
 import { MOON_PHASES } from '../../src/pwa/moon';
+import { CHALLENGES } from '../../src/pwa/challenges';
 import { BACKS, ORLAS, TABLES } from '../../src/pwa/collection';
 import { ACHIEVEMENT_TEXT } from '../../src/ui/i18n/achievements';
 
@@ -95,6 +96,17 @@ describe('i18n', () => {
     for (const key of keys) {
       expect(esTable[key]).toBeTruthy();
       expect(ruTable[key]).toBeTruthy();
+    }
+  });
+
+  it('cada desafío tiene nombre y descripción en los dos idiomas', () => {
+    const esTable: Readonly<Record<string, string>> = es;
+    const ruTable: Readonly<Record<string, string>> = ru;
+    for (const { id } of CHALLENGES) {
+      for (const key of [`challenge.${id}`, `challenge.${id}.desc`]) {
+        expect(esTable[key]).toBeTruthy();
+        expect(ruTable[key]).toBeTruthy();
+      }
     }
   });
 });

@@ -24,6 +24,8 @@ export interface Settings {
   readonly back: string;
   readonly table: string;
   readonly orla: string;
+  /** Mostrar el puntaje en la barra de estado (v2). */
+  readonly showScore: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -41,12 +43,14 @@ export const DEFAULT_SETTINGS: Settings = {
   back: 'classic',
   table: 'night',
   orla: 'none',
+  showScore: false,
 };
 
 export function parseSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
   const { locale, autoFoundation, winnableOnly, showTimer, largeIndices, sound } = value;
   const { variant, optionsByVariant, helpSeen, ambience, hemisphere, back, table, orla } = value;
+  const { showScore } = value;
   const id = (v: unknown, fallback: string): string =>
     typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : fallback;
   return {
@@ -66,5 +70,6 @@ export function parseSettings(value: unknown): Settings {
     back: id(back, 'classic'),
     table: id(table, 'night'),
     orla: id(orla, 'none'),
+    showScore: showScore === true,
   };
 }

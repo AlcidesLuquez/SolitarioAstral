@@ -42,6 +42,9 @@ import {
   type Hemisphere,
 } from '../pwa/seasons';
 import { moonIcon } from './moon-icon';
+import { brokenRule, challengeById, type Challenge } from '../pwa/challenges';
+import { score } from '../pwa/score';
+import { addBest, addChallenge, parseRecords, type Records } from '../pwa/records';
 import { collectionField, collectionItemName } from './collection-view';
 import {
   BACKS,
@@ -90,6 +93,7 @@ const KEY_SETTINGS = 'settings';
 const KEY_STATS = 'stats';
 const KEY_PROGRESS = 'progress';
 const KEY_DAILY = 'daily';
+const KEY_RECORDS = 'records';
 
 /** Tiempo máximo para encontrar una mano ganable; después se reparte una sin verificar. */
 const WINNABLE_TIME_LIMIT_MS = 6000;
@@ -153,6 +157,7 @@ export class App {
   private readonly statusBadge = el('button', 'status__badge');
   private readonly statusMoves = el('span', 'status__moves');
   private readonly statusTimer = el('span', 'status__timer');
+  private readonly statusScore = el('span', 'status__score');
   private readonly completeButton = el('button', 'complete-button');
   private readonly toast = el('div', 'toast');
   /** Región invisible que lee el lector de pantalla al mover el cursor del teclado. */
@@ -176,6 +181,12 @@ export class App {
   private progress: Progress;
   /** Manos del día jugadas (v2). */
   private dailyLog: DailyLog;
+  /** Récords por juego y desafíos superados (v2). */
+  private records: Records;
+  /** Regla del desafío ya rota en esta partida (se avisa una sola vez). */
+  private challengeBroken = false;
+  /** Resultado de la última victoria, para el panel: puntaje, récord y desafío. */
+  private lastResult: { score: number; record: boolean; challenge: boolean } | null = null;
   /** Modo de la partida en curso: normal, del día, desafío o camino. */
   private mode: GameMode = NORMAL_MODE;
   /** Deshacer y pistas de la partida actual (para los logros). */
@@ -210,6 +221,7 @@ export class App {
     this.stats = parseStatsTable(store.read(KEY_STATS));
     this.progress = parseProgress(store.read(KEY_PROGRESS));
     this.dailyLog = parseDailyLog(store.read(KEY_DAILY));
+    this.records = parseRecords(store.read(KEY_RECORDS));
     const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
@@ -222,6 +234,7 @@ export class App {
       this.statusSeed,
       this.statusBadge,
       this.statusMoves,
+      this.statusScore,
       this.statusTimer,
     );
     const boardHost = el('main', 'board-host');
@@ -354,6 +367,7 @@ export class App {
   }
 
   private undo(): void {
+    if (this.challenge()?.rules.noUndo) return; // el desafío no deja deshacer
     const step = this.session.undo();
     if (!step) return;
     this.undos++;
@@ -417,6 +431,17 @@ export class App {
     };
     this.progress = addRecord(this.progress, record);
     this.store.write(KEY_PROGRESS, this.progress);
+    this.lastResult = null;
+    if (won) {
+      const points = this.liveScore();
+      const best = { score: points, moves: record.moves, timeMs: record.timeMs, day: record.day };
+      const [records, isRecord] = addBest(this.records, record.variant, best);
+      const challenge = this.challenge();
+      const passed = challenge !== null && !this.checkChallenge(true);
+      this.records = challenge && passed ? addChallenge(records, challenge.id, best) : records;
+      this.store.write(KEY_RECORDS, this.records);
+      this.lastResult = { score: points, record: isRecord, challenge: passed };
+    }
     if (this.mode.kind === 'daily') {
       const key = this.mode.moon ? MOON_HAND_KEY : record.variant;
       this.dailyLog = recordDaily(this.dailyLog, this.mode.day, key, {
@@ -502,6 +527,7 @@ export class App {
         constellationName: (id) => ACHIEVEMENT_TEXT[tr.locale].constellations[id],
         formatDay: (day) => formatDay(day, tr.locale),
         daily: { today: localDay(new Date()), log: this.dailyLog },
+        records: this.records,
       },
       {
         continueGame: () => {
@@ -518,6 +544,11 @@ export class App {
           this.startDaily(variantId);
         },
         shareDaily: (variantId, day) => this.shareDaily(variantId, day),
+        playChallenge: (id) => {
+          this.cover.close();
+          this.announceStartupUnlocks();
+          this.startChallenge(id);
+        },
         openOptions: () => {
           this.cover.close();
           this.syncClock();
@@ -577,7 +608,9 @@ export class App {
       ? this.tr.t('searchingWinnable')
       : this.mode.kind === 'daily'
         ? `${formatSeed(this.session.seed)} · ${this.tr.t('dailyBadge')}`
-        : formatSeed(this.session.seed);
+        : this.mode.kind === 'challenge'
+          ? `${formatSeed(this.session.seed)} · ${this.tr.t(this.challengeBroken ? 'challengeBadgeBroken' : 'challengeBadge')}`
+          : formatSeed(this.session.seed);
     this.statusBadge.hidden = !this.verified || this.searching;
     this.statusBadge.textContent = `✦ ${this.tr.t('verifiedBadge')}`;
     this.statusBadge.title = this.tr.t('dealVerified');
@@ -588,10 +621,17 @@ export class App {
     this.statusMoves.textContent = this.tr.plural('moves', state.moveCount);
     const undo = this.controls.get('undo');
     const redo = this.controls.get('redo');
-    if (undo) undo.button.disabled = !this.session.canUndo();
+    const rules = this.challenge()?.rules;
+    if (undo) undo.button.disabled = !this.session.canUndo() || rules?.noUndo === true;
     if (redo) redo.button.disabled = !this.session.canRedo();
     const hint = this.controls.get('hint');
-    if (hint) hint.button.disabled = state.status !== 'playing' || this.searching;
+    if (hint) {
+      hint.button.disabled = state.status !== 'playing' || this.searching || rules?.noHint === true;
+    }
+    this.statusScore.hidden = !this.settings.showScore;
+    if (this.settings.showScore) {
+      this.statusScore.textContent = this.tr.t('scoreShort', { n: String(this.liveScore()) });
+    }
     this.completeButton.hidden = this.searching || !this.session.canAutoComplete();
     this.completeButton.textContent = this.tr.t('complete');
     this.trackProgress();
@@ -618,6 +658,7 @@ export class App {
   /** Pide al solver (en el worker) el próximo move y lo resalta sobre la mesa. */
   private requestHint(): void {
     if (this.searching || this.hintPending || this.session.state.status !== 'playing') return;
+    if (this.challenge()?.rules.noHint) return; // el desafío no deja pedir pistas
     this.flushPending();
     const session = this.session;
     const state = session.state;
@@ -667,6 +708,17 @@ export class App {
         this.undos = saved.undos;
         this.hints = saved.hints;
         this.mode = saved.mode;
+        // Un desafío ya roto al guardarlo no se vuelve a avisar al abrir.
+        const challenge = saved.mode.kind === 'challenge' ? challengeById(saved.mode.id) : null;
+        this.challengeBroken =
+          challenge !== null &&
+          challenge !== undefined &&
+          brokenRule(challenge.rules, {
+            undos: saved.undos,
+            hints: saved.hints,
+            moves: session.state.moveCount,
+            timeMs: saved.elapsedMs,
+          }) !== null;
         this.creditedMs = saved.creditedMs;
         return session;
       }
@@ -718,6 +770,8 @@ export class App {
   /** Después de cada cambio: reloj, estadísticas (una vez por partida) y guardado. */
   private trackProgress(): void {
     const state = this.session.state;
+    // Con la partida ganada ya no se avisa (el panel de victoria lo dice).
+    this.checkChallenge(state.status === 'won');
     if (!this.counted && state.moveCount > 0) {
       this.counted = true;
       this.updateStats(recordPlayed);
@@ -835,8 +889,66 @@ export class App {
     }
   }
 
+  /** El desafío en curso, si hay. */
+  private challenge(): Challenge | null {
+    return this.mode.kind === 'challenge' ? (challengeById(this.mode.id) ?? null) : null;
+  }
+
+  /** Revisa las reglas del desafío; avisa la primera vez que se rompe. Devuelve si está roto. */
+  private checkChallenge(quiet = false): boolean {
+    const challenge = this.challenge();
+    if (!challenge) return false;
+    const state = this.session.state;
+    const broken = brokenRule(challenge.rules, {
+      undos: this.undos,
+      hints: this.hints,
+      moves: state.moveCount,
+      timeMs: this.currentElapsed(),
+    });
+    if (broken && !this.challengeBroken) {
+      this.challengeBroken = true;
+      if (!quiet)
+        this.showToast(
+          this.tr.t('challengeBroken', { rule: this.tr.t(`challengeRule.${broken}`) }),
+        );
+    }
+    return this.challengeBroken;
+  }
+
+  /** Cartas en las fundaciones (para el puntaje). */
+  private foundationCards(): number {
+    let n = 0;
+    for (const pile of this.session.state.piles) {
+      if (pile.kind === 'foundation') n += pile.cards.length;
+    }
+    return n;
+  }
+
+  private liveScore(): number {
+    return score({
+      variant: this.session.variantId,
+      won: this.session.state.status === 'won',
+      foundationCards: this.foundationCards(),
+      moves: this.session.state.moveCount,
+      timeMs: this.currentElapsed(),
+      undos: this.undos,
+      hints: this.hints,
+    });
+  }
+
+  /** Empieza un intento de un desafío (siempre con una mano verificada, si el solver la encuentra). */
+  private startChallenge(id: string): void {
+    const challenge = challengeById(id);
+    if (!challenge) return;
+    this.startRandomGame(challenge.variant, challenge.options, { kind: 'challenge', id }, true);
+  }
+
   /** "Nueva": otra mano al azar del mismo juego, con las opciones normales del jugador. */
   private newRandomGame(): void {
+    if (this.mode.kind === 'challenge') {
+      this.startChallenge(this.mode.id); // otro intento del mismo desafío
+      return;
+    }
     const id = this.session.variantId;
     const options =
       this.mode.kind === 'normal' ? this.session.options : this.settings.optionsByVariant[id];
@@ -928,9 +1040,14 @@ export class App {
    * Mano nueva al azar. Con "solo manos ganables" se le pide al solver (en el worker) una
    * semilla verificada; mientras busca, la mesa actual sigue visible y jugable.
    */
-  private startRandomGame(variantId: string, options: unknown): void {
-    if (!this.settings.winnableOnly) {
-      this.newGame(variantId, options, randomSeed());
+  private startRandomGame(
+    variantId: string,
+    options: unknown,
+    mode: GameMode = NORMAL_MODE,
+    verify = this.settings.winnableOnly,
+  ): void {
+    if (!verify) {
+      this.newGame(variantId, options, randomSeed(), false, mode);
       return;
     }
     const token = ++this.searchToken;
@@ -940,7 +1057,7 @@ export class App {
       if (token !== this.searchToken) return; // otra partida empezó mientras tanto
       this.searching = false;
       // Sin worker o sin resultado: mano aleatoria, marcada como no verificada.
-      this.newGame(variantId, options, found?.seed ?? randomSeed(), found?.verified ?? false);
+      this.newGame(variantId, options, found?.seed ?? randomSeed(), found?.verified ?? false, mode);
     });
   }
 
@@ -965,6 +1082,7 @@ export class App {
     this.verified = verified;
     this.undos = 0;
     this.hints = 0;
+    this.challengeBroken = false;
     this.recentUnlocks = [];
     this.counted = false;
     this.recordedWin = false;
@@ -1084,6 +1202,20 @@ export class App {
       tr.t('victoryStreak', { n: String(stats.streak) }),
       tr.t('victoryWins', { won: String(stats.won), played: String(stats.played) }),
     ].join(' · ');
+    const result = this.lastResult;
+    const resultLine = result
+      ? el(
+          'p',
+          'victory__result',
+          [
+            tr.t('scoreLine', { n: String(result.score) }),
+            result.record ? tr.t('newRecord') : '',
+            result.challenge ? tr.t('challengePassed') : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        )
+      : null;
     const unlocks =
       this.recentUnlocks.length > 0
         ? el('p', 'victory__unlocks', this.unlockMessage(this.recentUnlocks))
@@ -1117,6 +1249,7 @@ export class App {
     const panel = el('div', 'victory__panel');
     panel.setAttribute('role', 'status');
     panel.append(title, body, details);
+    if (resultLine) panel.appendChild(resultLine);
     if (unlocks) panel.appendChild(unlocks);
     panel.appendChild(actions);
     this.victory.replaceChildren(panel);
@@ -1305,6 +1438,10 @@ export class App {
         },
       ),
     );
+    toggle('showScore', this.settings.showScore, (on) => {
+      this.saveSettings({ showScore: on });
+      this.updateStatus();
+    });
     toggle('ambience', this.settings.ambience, (on) => {
       this.saveSettings({ ambience: on });
       this.refreshAmbience();

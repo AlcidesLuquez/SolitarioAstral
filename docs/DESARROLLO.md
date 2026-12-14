@@ -353,6 +353,18 @@ reglas y consejos.
   `table-snow.svg`). Todo se ve en el catálogo.
 - Al desbloquear algo, el aviso del logro suma "Nuevo en la colección".
 
+### Desafíos, puntaje y récords (v2)
+
+- `src/pwa/challenges.ts`: 8 desafíos (juego, opciones fijas y reglas). Cada intento busca una
+  mano verificada con el solver (como el modo práctica). Las reglas "sin deshacer" y "sin
+  pistas" desactivan esos botones; los topes de movimientos y tiempo se revisan en cada jugada y,
+  si se pasan, se avisa una vez y la partida sigue como normal.
+- `src/pwa/score.ts`: puntaje puro (cartas en fundación, bonus por ganar y por tiempo; deshacer y
+  pistas restan). Se muestra en la barra si se activa en Opciones y siempre en el panel de
+  victoria.
+- `src/pwa/records.ts` (clave `records`): mejor puntaje por juego y desafíos superados. La
+  portada los muestra en "Desafíos".
+
 ### Pantalla de inicio de iOS
 
 `src/design/splash/splash.html` ("Cartas con Diana ♥" / «Карты с Дианой ♥») se renderiza con

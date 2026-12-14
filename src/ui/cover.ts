@@ -12,6 +12,8 @@ import { constellationSvg, skyBackdrop } from './sky';
 import { currentStreak, MOON_HAND_KEY, type DailyLog } from '../pwa/daily';
 import { specialMoonDay } from '../pwa/moon';
 import { dailyView } from './daily-view';
+import { challengesView } from './challenges-view';
+import type { Records } from '../pwa/records';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -33,6 +35,7 @@ export interface CoverModel {
   readonly formatDay: (day: string) => string;
   /** Manos del día: hoy (`AAAA-MM-DD`, local) y lo jugado. */
   readonly daily: { readonly today: string; readonly log: DailyLog };
+  readonly records: Records;
 }
 
 export interface CoverActions {
@@ -40,6 +43,7 @@ export interface CoverActions {
   readonly newGame: (variantId: string) => void;
   readonly openOptions: () => void;
   readonly playDaily: (variantId: string) => void;
+  readonly playChallenge: (id: string) => void;
   readonly shareDaily: (variantId: string, day: string) => Promise<'shared' | 'copied' | 'failed'>;
 }
 
@@ -114,6 +118,7 @@ interface CoverViews {
   readonly stats: () => void;
   readonly achievements: () => void;
   readonly daily: () => void;
+  readonly challenges: () => void;
 }
 
 function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): HTMLElement {
@@ -170,6 +175,7 @@ function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): 
     ),
   );
   more.appendChild(sky);
+  more.appendChild(button('button', tr.t('challengesTitle'), views.challenges));
   menu.append(group, more);
   return menu;
 }
@@ -316,6 +322,7 @@ export function renderCover(
         stats: showStats,
         achievements: showAchievements,
         daily: showDaily,
+        challenges: showChallenges,
       }),
     );
     dialog.replaceChildren(sky(), body);
@@ -333,6 +340,26 @@ export function renderCover(
     body.append(achievementsView(model, showMenu));
     dialog.replaceChildren(sky(), body);
     dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  const showChallenges = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(
+      challengesView(
+        {
+          tr: model.tr,
+          records: model.records,
+          variants: model.variants,
+          variantName: model.variantName,
+          formatDuration,
+        },
+        { play: actions.playChallenge, back: showMenu },
+      ),
+    );
+    dialog.replaceChildren(sky(), body);
+    dialog.querySelector<HTMLButtonElement>('.challenges .button--primary, .cover__back')?.focus({
+      preventScroll: true,
+    });
     dialog.scrollTop = 0;
   };
   const showDaily = (): void => {
