@@ -13,6 +13,9 @@ import {
   type BaseMove,
   type GameState,
   type VariantRules,
+  parseSeed,
+  verificationPlan,
+  VERIFIED_SPIDER_2_SUITS,
 } from '../../../src/engine';
 import { freecell } from '../../helpers/freecell';
 import { klondike, run } from '../../helpers/klondike';
@@ -136,5 +139,18 @@ describe('podas', () => {
       count: 1,
     });
     expect(moves).toContainEqual({ type: 'move', from: 'tableau-0', to: 'tableau-1', count: 2 });
+  });
+});
+
+describe('semillas pre-verificadas', () => {
+  it('Spider 2 palos: semillas válidas y sin repetir', () => {
+    expect(VERIFIED_SPIDER_2_SUITS.length).toBeGreaterThan(0);
+    for (const seed of VERIFIED_SPIDER_2_SUITS) expect(parseSeed(seed)).toBe(seed);
+    expect(new Set(VERIFIED_SPIDER_2_SUITS).size).toBe(VERIFIED_SPIDER_2_SUITS.length);
+  });
+
+  it('el plan de Spider 2 palos usa la lista', () => {
+    const state = spiderRules.deal(SEED, { suits: 2, allowDealWithEmpty: false });
+    expect(verificationPlan(state)).toEqual({ kind: 'list', seeds: VERIFIED_SPIDER_2_SUITS });
   });
 });
