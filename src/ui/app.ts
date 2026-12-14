@@ -16,6 +16,7 @@ import { createTranslator, type Locale, type MessageKey, type Translator } from 
 import { icon, type IconName } from './icons';
 import { attachInput } from './input';
 import { attachKeyboard } from './keyboard';
+import { buildInfo, commitUrl, shortCommit } from './build-info';
 import { HELP, helpFor } from './i18n/help';
 import { randomSeed } from './seed';
 import { SolverClient } from './solver-client';
@@ -929,8 +930,28 @@ export class App {
       ),
     );
 
+    content.appendChild(this.versionLine());
+
     this.sheet.replaceChildren(content);
     if (!this.sheet.open) this.sheet.showModal();
+  }
+
+  /** Versión y commit del build: el commit enlaza al código exacto en GitHub. */
+  private versionLine(): HTMLElement {
+    const tr = this.tr;
+    const info = buildInfo();
+    const line = el('p', 'version', `${tr.t('version')} ${info.version} · `);
+    if (info.commit === null) {
+      line.appendChild(document.createTextNode(tr.t('versionLocal')));
+      return line;
+    }
+    const link = el('a', 'version__commit', shortCommit(info.commit));
+    link.href = commitUrl(info.commit);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-label', tr.t('versionCommit'));
+    line.appendChild(link);
+    return line;
   }
 
   /** Estadísticas de la variante y opciones de la partida actual. */

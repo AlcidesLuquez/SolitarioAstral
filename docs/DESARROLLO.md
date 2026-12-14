@@ -294,6 +294,14 @@ Para activarlo:
 El build usa rutas relativas (`base: './'`), así que funciona en `usuario.github.io/repo/` sin
 configurar nada más.
 
+### Versión y commit
+
+Al pie de **Opciones** se ve `Versión 1.0.0 · 6491d1b`: la versión de `package.json` y el commit
+publicado, que enlaza al código exacto en GitHub. El workflow pasa el SHA en `VITE_COMMIT`; un
+build local muestra "compilación local". Antes de publicar algo visible para quien juega, subir
+la versión en `package.json` (y `package-lock.json`) con semver: parche para arreglos, menor para
+funciones nuevas.
+
 ### Instalar en el iPhone
 
 1. Abrir la URL de Pages en Safari.

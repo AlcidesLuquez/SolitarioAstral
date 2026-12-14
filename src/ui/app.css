@@ -397,6 +397,19 @@ body {
   cursor: pointer;
   touch-action: manipulation;
 }
+/* Versión y commit, al pie de Opciones */
+.version {
+  margin: var(--space-4) 0 0;
+  color: var(--text-on-table-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.version__commit {
+  display: inline-block;
+  padding: var(--space-3) var(--space-1);
+  color: var(--accent-gold-bright);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
 /* Cómo jugar (modo práctica) */
 .help .sheet__content {
   overflow-y: auto;
