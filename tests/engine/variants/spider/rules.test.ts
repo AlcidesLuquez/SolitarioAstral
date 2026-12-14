@@ -8,6 +8,9 @@ import {
   SP_STOCK,
   SP_TABLEAUS,
   spiderRules as rules,
+  spiderRules,
+  SPIDER_DEFAULTS,
+  validateSpiderOptions,
   type SpiderMove,
   type SpiderState,
 } from '../../../../src/engine';
@@ -30,7 +33,7 @@ describe('reparto de Spider', () => {
   it.each([1, 2, 4] as const)(
     '%i palo(s): 104 cartas, 4 columnas de 6, 6 de 5, 50 en el mazo',
     (suits) => {
-      const s = rules.deal('SP1DER0000', { suits, allowDealWithEmpty: false });
+      const s = rules.deal('SP1DER0000', { ...SPIDER_DEFAULTS, suits });
       SP_TABLEAUS.forEach((id, i) => {
         const cards = s.piles.find((p) => p.id === id)?.cards ?? [];
         expect(cards).toHaveLength(i < 4 ? 6 : 5);
@@ -45,7 +48,7 @@ describe('reparto de Spider', () => {
   );
 
   it('misma semilla y opciones, mismo reparto', () => {
-    const o = { suits: 2, allowDealWithEmpty: false } as const;
+    const o = { ...SPIDER_DEFAULTS, suits: 2 } as const;
     expect(rules.deal('SP1DER0000', o)).toEqual(rules.deal('SP1DER0000', o));
   });
 });
@@ -178,14 +181,14 @@ describe('opciones y layout', () => {
   it('valida opciones', () => {
     expect(rules.validateOptions({})).toEqual({
       ok: true,
-      options: { suits: 1, allowDealWithEmpty: false },
+      options: { ...SPIDER_DEFAULTS, suits: 1 },
     });
     expect(rules.validateOptions({ suits: 3 })).toMatchObject({ ok: false });
     expect(rules.validateOptions({ allowDealWithEmpty: 'si' })).toMatchObject({ ok: false });
   });
 
   it('10 columnas, mazo y 8 fundaciones arriba', () => {
-    const l = rules.layout({ suits: 1, allowDealWithEmpty: false });
+    const l = rules.layout({ ...SPIDER_DEFAULTS, suits: 1 });
     expect(l.columns).toBe(10);
     expect(l.slots.filter((s) => s.kind === 'foundation')).toHaveLength(8);
     expect(l.slots.filter((s) => s.kind === 'tableau')).toHaveLength(10);
@@ -198,7 +201,7 @@ describe('propiedades con muchas semillas', () => {
     for (let i = 0; i < 30; i++) {
       const seed = seedFromBytes(new Uint8Array([i, 4, 4, 4, 4, 4, 4]));
       const suits = ([1, 2, 4] as const)[i % 3] ?? 1;
-      let s = rules.deal(seed, { suits, allowDealWithEmpty: i % 2 === 0 });
+      let s = rules.deal(seed, { ...SPIDER_DEFAULTS, suits, allowDealWithEmpty: i % 2 === 0 });
       const rng = createRng(seed, 'test');
       for (let step = 0; step < 200 && s.status === 'playing'; step++) {
         const moves = rules.legalMoves(s);
@@ -216,5 +219,35 @@ describe('propiedades con muchas semillas', () => {
       }
     }
     expect(violations).toEqual([]);
+  });
+});
+
+describe('Spider de un palo: palo elegible', () => {
+  it('reparte el mismo juego con el palo elegido', () => {
+    const spades = spiderRules.deal('Y010801WB8', { ...SPIDER_DEFAULTS, suits: 1 });
+    const hearts = spiderRules.deal('Y010801WB8', {
+      ...SPIDER_DEFAULTS,
+      suits: 1,
+      oneSuit: 'hearts',
+    });
+    const cards = (s: typeof spades) => s.piles.flatMap((p) => p.cards);
+    expect(cards(hearts).every((c) => c.suit === 'hearts')).toBe(true);
+    expect(cards(hearts).map((c) => c.rank)).toEqual(cards(spades).map((c) => c.rank));
+  });
+
+  it('dos palos: el rojo y el negro elegidos', () => {
+    const s = spiderRules.deal('BR10401A24', {
+      ...SPIDER_DEFAULTS,
+      suits: 2,
+      redSuit: 'diamonds',
+      blackSuit: 'clubs',
+    });
+    const suits = new Set(s.piles.flatMap((p) => p.cards.map((c) => c.suit)));
+    expect([...suits].sort()).toEqual(['clubs', 'diamonds']);
+    expect(validateSpiderOptions({ suits: 2, redSuit: 'spades' }).ok).toBe(false);
+  });
+
+  it('rechaza un palo inválido', () => {
+    expect(validateSpiderOptions({ suits: 1, oneSuit: 'stars' }).ok).toBe(false);
   });
 });

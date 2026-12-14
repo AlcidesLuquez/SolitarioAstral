@@ -6,6 +6,8 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  /* Sin zoom por doble toque en ningún lado (iOS: dos toques rápidos sobre una carta). */
+  touch-action: manipulation;
 }
 body {
   font-family: var(--font-ui);
@@ -1568,4 +1570,35 @@ body {
 .path-map__node:focus-visible .path-map__dot {
   stroke: var(--night-star);
   stroke-width: 1.6;
+}
+
+/* --- Diario (v2) --- */
+.week-chart {
+  margin: 0 0 var(--space-4);
+}
+.week-chart__svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+}
+.week-chart__axis {
+  stroke: var(--text-on-table-muted);
+  stroke-width: 0.3;
+}
+.week-chart__played {
+  fill: var(--text-on-table-muted);
+  opacity: 0.35;
+}
+.week-chart__won {
+  fill: var(--accent-gold);
+}
+.week-chart__label {
+  fill: var(--text-on-table-muted);
+  font-family: var(--font-ui);
+  font-size: 3.2px;
+}
+.week-chart__caption {
+  text-align: center;
 }

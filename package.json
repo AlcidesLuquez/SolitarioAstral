@@ -1,6 +1,6 @@
 {
   "name": "solitario",
-  "version": "2.0.0-alfa.8",
+  "version": "2.0.0-alfa.9",
   "private": true,
   "description": "Solitario PWA astral y natural: Klondike, Spider, FreeCell, Yukon y Scorpion, con mezcla verificable.",
   "license": "UNLICENSED",

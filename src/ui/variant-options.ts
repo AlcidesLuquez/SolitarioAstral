@@ -15,6 +15,8 @@ export interface OptionField {
   readonly key: string;
   label(tr: Translator): string;
   readonly choices: readonly OptionChoice[];
+  /** Si el campo aplica con estas opciones (p. ej. el palo, solo con 1 o 2 palos). */
+  visible?(options: Readonly<Record<string, unknown>>): boolean;
 }
 
 const KLONDIKE_FIELDS: readonly OptionField[] = [
@@ -53,6 +55,33 @@ const SPIDER_FIELDS: readonly OptionField[] = [
     choices: [1, 2, 4].map((n) => ({
       value: n,
       label: (tr: Translator) => tr.plural('suitsCount', n),
+    })),
+  },
+  {
+    key: 'oneSuit',
+    label: (tr) => tr.t('oneSuit'),
+    visible: (options) => options['suits'] === 1,
+    choices: (['spades', 'hearts', 'diamonds', 'clubs'] as const).map((suit) => ({
+      value: suit,
+      label: (tr: Translator) => tr.t(`suitName.${suit}`),
+    })),
+  },
+  {
+    key: 'blackSuit',
+    label: (tr) => tr.t('blackSuit'),
+    visible: (options) => options['suits'] === 2,
+    choices: (['spades', 'clubs'] as const).map((suit) => ({
+      value: suit,
+      label: (tr: Translator) => tr.t(`suitName.${suit}`),
+    })),
+  },
+  {
+    key: 'redSuit',
+    label: (tr) => tr.t('redSuit'),
+    visible: (options) => options['suits'] === 2,
+    choices: (['hearts', 'diamonds'] as const).map((suit) => ({
+      value: suit,
+      label: (tr: Translator) => tr.t(`suitName.${suit}`),
     })),
   },
   {

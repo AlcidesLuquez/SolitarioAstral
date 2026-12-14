@@ -397,6 +397,31 @@ reglas y consejos.
 - Progreso en la clave `path`. Cada tramo ganado abre el siguiente; "Nueva" lleva al próximo.
   El mapa (`src/ui/path-view.ts`) es un SVG con un círculo por tramo.
 
+### Pulido (v2)
+
+- **Repetición**: el panel de victoria tiene "Ver la repetición". Rearma una sesión desde el
+  reparto con los moves guardados (`snapshot()`) y los rehace de a uno cada 200 ms. Tocar la
+  mesa la corta y vuelve al panel.
+- **Jugadas que no valen** (solo en práctica): `explainIllegal` (`src/engine/variants/shared/
+explain.ts`) devuelve un código de motivo según las reglas de cada juego; la UI lo traduce
+  (`illegal.<motivo>`). Se muestra al soltar sobre una pila equivocada y al tocar una carta sin
+  destino.
+- **Diario**: las últimas 30 partidas (`progress.journal`) con semilla y "Jugar otra vez", y un
+  gráfico SVG de las últimas 8 semanas (`src/pwa/weekly.ts`, clave `weekly`, un año guardado)
+  con el juego favorito.
+- **Sonido ambiente** (`src/ui/ambient.ts`): viento (ruido filtrado), grillos y campanitas
+  sintetizados con Web Audio, sin archivos. Apagado por defecto; se pausa en segundo plano.
+- **Celebraciones**: estrella (por defecto), corazón (al completar El Corazón de Diana), luna
+  (mano del día), aurora (desafíos y camino) y lluvia de estrellas (récord).
+- **Velocidad de animación**: `data-speed` en `<html>`. "Normal" (por defecto) usa 200/320/420
+  ms; "Rápida" deja los valores de 1.x (150/220/300 ms). Movimiento reducido gana siempre.
+- **Palos de Spider**: opciones `oneSuit` (con 1 palo) y `redSuit`/`blackSuit` (con 2). Cambiar
+  los palos no cambia el orden de los rangos, así que las semillas verificadas siguen sirviendo.
+  La elección del jugador también se aplica en el camino, la mano del día y los desafíos.
+- **Zoom por doble toque (iOS)**: `touch-action: manipulation` en toda la página, `touchend` y
+  `gesturestart` cancelados en la mesa, y si igual quedó con zoom, tocar la mesa lo restablece
+  reescribiendo el viewport.
+
 ### Pantalla de inicio de iOS
 
 `src/design/splash/splash.html` ("Cartas con Diana ♥" / «Карты с Дианой ♥») se renderiza con

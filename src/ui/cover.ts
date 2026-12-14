@@ -16,6 +16,9 @@ import { challengesView } from './challenges-view';
 import type { Records } from '../pwa/records';
 import { pathView } from './path-view';
 import type { PathProgress } from '../pwa/forest-path';
+import { journalView } from './journal-view';
+import type { GameRecord } from '../pwa/progress';
+import type { WeeklyLog } from '../pwa/weekly';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -39,6 +42,8 @@ export interface CoverModel {
   readonly daily: { readonly today: string; readonly log: DailyLog };
   readonly records: Records;
   readonly path: PathProgress;
+  readonly journal: readonly GameRecord[];
+  readonly weekly: WeeklyLog;
 }
 
 export interface CoverActions {
@@ -48,6 +53,7 @@ export interface CoverActions {
   readonly playDaily: (variantId: string) => void;
   readonly playChallenge: (id: string) => void;
   readonly playPath: (level: number) => void;
+  readonly replayRecord: (record: GameRecord) => void;
   readonly shareDaily: (variantId: string, day: string) => Promise<'shared' | 'copied' | 'failed'>;
 }
 
@@ -124,6 +130,7 @@ interface CoverViews {
   readonly daily: () => void;
   readonly challenges: () => void;
   readonly path: () => void;
+  readonly journal: () => void;
 }
 
 function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): HTMLElement {
@@ -182,6 +189,7 @@ function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): 
   more.appendChild(sky);
   more.appendChild(button('button', tr.t('pathTitle'), views.path));
   more.appendChild(button('button', tr.t('challengesTitle'), views.challenges));
+  more.appendChild(button('button', tr.t('journalTitle'), views.journal));
   menu.append(group, more);
   return menu;
 }
@@ -330,6 +338,7 @@ export function renderCover(
         daily: showDaily,
         challenges: showChallenges,
         path: showPath,
+        journal: showJournal,
       }),
     );
     dialog.replaceChildren(sky(), body);
@@ -366,6 +375,26 @@ export function renderCover(
     const next = dialog.querySelector<SVGGElement>('.path-map__node.is-open');
     if (next) next.focus({ preventScroll: true });
     else dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  const showJournal = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(
+      journalView(
+        {
+          tr: model.tr,
+          journal: model.journal,
+          weekly: model.weekly,
+          today: model.daily.today,
+          variantName: model.variantName,
+          formatDuration,
+          formatDay: model.formatDay,
+        },
+        { replay: actions.replayRecord, back: showMenu },
+      ),
+    );
+    dialog.replaceChildren(sky(), body);
+    dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
     dialog.scrollTop = 0;
   };
   const showChallenges = (): void => {

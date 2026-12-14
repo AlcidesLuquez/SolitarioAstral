@@ -32,6 +32,10 @@ saber si el reparto es justo. Este juego es lo contrario:
   calendario lunar, luna y estaciones en la mesa, reversos, mesas y orlas para coleccionar,
   desafíos con reglas, puntaje y récords, y el camino del bosque (manos elegidas de antemano,
   cada vez más difíciles).
+- Pulido (2.0): repetición de la victoria, diario de las últimas 30 partidas con "jugar otra
+  vez", victorias por semana y juego favorito, sonido ambiente de bosque de noche (sintetizado),
+  celebraciones distintas según la ocasión, velocidad de animación normal o rápida, palos
+  elegibles en Spider de 1 y 2 palos, y en práctica, el motivo de cada jugada que no vale.
 - Tocar una carta la manda al mejor lugar; también se puede arrastrar. Deshacer y rehacer sin
   límite.
 - Pistas, botón para completar cuando ya no queda nada por decidir, reloj, sonidos suaves e

@@ -76,9 +76,16 @@ export function createDecks(n: number): Card[] {
  * Mazos de Spider: siempre 104 cartas. Con 1 palo usa picas; con 2, picas y corazones
  * (un negro y un rojo, la convención habitual).
  */
-export function createSpiderCards(suitCount: 1 | 2 | 4): Card[] {
-  const suits: readonly Suit[] =
-    suitCount === 1 ? ['spades'] : suitCount === 2 ? ['spades', 'hearts'] : SUITS;
+/**
+ * Mazo de Spider; con un palo se usa `oneSuit` y con dos el par negro + rojo elegido (picas y
+ * corazones por defecto). Cambiar los palos no cambia el orden de los rangos.
+ */
+export function createSpiderCards(
+  suitCount: 1 | 2 | 4,
+  oneSuit: Suit = 'spades',
+  pair: readonly [Suit, Suit] = ['spades', 'hearts'],
+): Card[] {
+  const suits: readonly Suit[] = suitCount === 1 ? [oneSuit] : suitCount === 2 ? pair : SUITS;
   return createCards({ suits, copiesPerSuit: 8 / suitCount });
 }
 

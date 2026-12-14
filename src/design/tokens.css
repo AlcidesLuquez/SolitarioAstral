@@ -110,8 +110,16 @@
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* Velocidad "normal" (v2): un poco más lenta que la original, que queda como "rápida". */
+:root[data-speed='normal'] {
+  --motion-fast: 200ms;
+  --motion-medium: 320ms;
+  --motion-slow: 420ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root,
+  :root[data-speed='normal'] {
     --motion-fast: 0ms;
     --motion-medium: 0ms;
     --motion-slow: 0ms;

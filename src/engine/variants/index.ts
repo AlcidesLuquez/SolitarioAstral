@@ -10,6 +10,7 @@ export * from './klondike';
 export * from './scorpion';
 export * from './spider';
 export * from './yukon';
+export * from './shared/explain';
 
 /** Todas las variantes disponibles en la app. */
 export const variantRegistry = createRegistry([

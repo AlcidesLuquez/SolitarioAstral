@@ -26,6 +26,10 @@ export interface Settings {
   readonly orla: string;
   /** Mostrar el puntaje en la barra de estado (v2). */
   readonly showScore: boolean;
+  /** Sonido ambiente de bosque de noche (v2). */
+  readonly ambientSound: boolean;
+  /** Velocidad de las animaciones de cartas: normal (algo más lenta) o rápida (la de 1.x). */
+  readonly animationSpeed: 'normal' | 'fast';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -44,13 +48,15 @@ export const DEFAULT_SETTINGS: Settings = {
   table: 'night',
   orla: 'none',
   showScore: false,
+  ambientSound: false,
+  animationSpeed: 'normal',
 };
 
 export function parseSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
   const { locale, autoFoundation, winnableOnly, showTimer, largeIndices, sound } = value;
   const { variant, optionsByVariant, helpSeen, ambience, hemisphere, back, table, orla } = value;
-  const { showScore } = value;
+  const { showScore, ambientSound, animationSpeed } = value;
   const id = (v: unknown, fallback: string): string =>
     typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : fallback;
   return {
@@ -71,5 +77,7 @@ export function parseSettings(value: unknown): Settings {
     table: id(table, 'night'),
     orla: id(orla, 'none'),
     showScore: showScore === true,
+    ambientSound: ambientSound === true,
+    animationSpeed: animationSpeed === 'fast' ? 'fast' : 'normal',
   };
 }

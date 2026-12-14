@@ -4,7 +4,13 @@
  * `FIND_SEEDS=<cantidad de intentos> npx vitest run find-winnable-seeds`.
  */
 import { it } from 'vitest';
-import { seedFromBytes, solve, spiderRules, spiderSuccessors } from '../../src/engine';
+import {
+  seedFromBytes,
+  solve,
+  SPIDER_DEFAULTS,
+  spiderRules,
+  spiderSuccessors,
+} from '../../src/engine';
 
 const attempts = Number(import.meta.env['FIND_SEEDS'] ?? 0);
 const suits = Number(import.meta.env['FIND_SEEDS_SUITS'] ?? 2) as 1 | 2 | 4;
@@ -16,14 +22,10 @@ it.skipIf(attempts <= 0)(
     const found: string[] = [];
     for (let i = 0; i < attempts; i++) {
       const seed = seedFromBytes(new Uint8Array([0x5e, suits, i & 0xff, i >> 8, 0x2a, 0x11, 0x07]));
-      const result = solve(
-        spiderRules,
-        spiderRules.deal(seed, { suits, allowDealWithEmpty: false }),
-        {
-          maxNodes,
-          successors: spiderSuccessors,
-        },
-      );
+      const result = solve(spiderRules, spiderRules.deal(seed, { ...SPIDER_DEFAULTS, suits }), {
+        maxNodes,
+        successors: spiderSuccessors,
+      });
       if (result.kind === 'solved') {
         found.push(seed);
         console.log('SEED %s %d', seed, result.moves.length);

@@ -11,6 +11,7 @@ import {
   yukonRules,
   scorpionRules,
   variantRegistry,
+  explainIllegal,
 } from '../engine';
 import { LOCALES } from '../design/labels';
 import { Board, type RenderMode } from './board';
@@ -44,6 +45,9 @@ import {
   type Hemisphere,
 } from '../pwa/seasons';
 import { moonIcon } from './moon-icon';
+import { createAmbient } from './ambient';
+import { parseWeeklyLog, recordWeek, type WeeklyLog } from '../pwa/weekly';
+import type { CelebrationShape } from './board';
 import { brokenRule, challengeById, type Challenge } from '../pwa/challenges';
 import { score } from '../pwa/score';
 import { addBest, addChallenge, parseRecords, type Records } from '../pwa/records';
@@ -78,7 +82,7 @@ import {
   type Stats,
   type StatsTable,
 } from '../pwa/stats';
-import type { KeyValueStore } from '../pwa/storage';
+import { isRecord as isPlainRecord, type KeyValueStore } from '../pwa/storage';
 import {
   completedBy,
   constellationProgress,
@@ -104,6 +108,9 @@ const KEY_PROGRESS = 'progress';
 const KEY_DAILY = 'daily';
 const KEY_RECORDS = 'records';
 const KEY_PATH = 'path';
+const KEY_WEEKLY = 'weekly';
+/** Pausa entre jugadas de la repetición de la victoria. */
+const REPLAY_STEP_MS = 200;
 
 /** Tiempo máximo para encontrar una mano ganable; después se reparte una sin verificar. */
 const WINNABLE_TIME_LIMIT_MS = 6000;
@@ -199,6 +206,11 @@ export class App {
   private records: Records;
   /** Tramos superados del camino del bosque (v2). */
   private pathProgress: PathProgress;
+  /** Partidas por semana (v2). */
+  private weekly: WeeklyLog;
+  private readonly ambient = createAmbient();
+  /** Repetición de la victoria en curso (temporizador). */
+  private replayTimer: number | null = null;
   /** Regla del desafío ya rota en esta partida (se avisa una sola vez). */
   private challengeBroken = false;
   /** Resultado de la última victoria, para el panel: puntaje, récord y desafío. */
@@ -244,6 +256,7 @@ export class App {
     this.dailyLog = parseDailyLog(store.read(KEY_DAILY));
     this.records = parseRecords(store.read(KEY_RECORDS));
     this.pathProgress = parsePathProgress(store.read(KEY_PATH));
+    this.weekly = parseWeeklyLog(store.read(KEY_WEEKLY));
     const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
@@ -315,6 +328,10 @@ export class App {
       },
       interrupt: () => {
         this.flushPending();
+        this.stopReplay();
+      },
+      illegal: (fromPileId, index, toPileId) => {
+        this.explainIllegal(fromPileId, index, toPileId);
       },
     });
 
@@ -362,6 +379,7 @@ export class App {
     // Al pasar a segundo plano se pausa el reloj y se guarda (iOS puede cerrar la app ahí).
     document.addEventListener('visibilitychange', () => {
       this.syncClock();
+      this.ambient.setPaused(document.hidden);
       if (!document.hidden) this.refreshAmbience(); // pudo cambiar el día
       this.save();
     });
@@ -421,6 +439,7 @@ export class App {
 
   /** Reverso, orla y fondo elegidos, si están desbloqueados (si no, los de base). */
   private applyCosmetics(): void {
+    document.documentElement.dataset['speed'] = this.settings.animationSpeed;
     const unlocked = this.progress.unlocked;
     const back = effectiveChoice(BACKS, REQUIREMENTS.back, this.settings.back, unlocked);
     const orla = effectiveChoice(ORLAS, REQUIREMENTS.orla, this.settings.orla, unlocked);
@@ -453,6 +472,8 @@ export class App {
     };
     this.progress = addRecord(this.progress, record);
     this.store.write(KEY_PROGRESS, this.progress);
+    this.weekly = recordWeek(this.weekly, record.day, record.variant, won);
+    this.store.write(KEY_WEEKLY, this.weekly);
     this.lastResult = null;
     if (won) {
       const points = this.liveScore();
@@ -559,6 +580,8 @@ export class App {
         daily: { today: localDay(new Date()), log: this.dailyLog },
         records: this.records,
         path: this.pathProgress,
+        journal: this.progress.journal,
+        weekly: this.weekly,
       },
       {
         continueGame: () => {
@@ -579,6 +602,12 @@ export class App {
           this.cover.close();
           this.announceStartupUnlocks();
           this.startPathLevel(level);
+        },
+        replayRecord: (record) => {
+          if (!variantRegistry.ids.includes(record.variant)) return;
+          this.cover.close();
+          this.announceStartupUnlocks();
+          this.newGame(record.variant, record.options, record.seed, record.practice, NORMAL_MODE);
         },
         playChallenge: (id) => {
           this.cover.close();
@@ -920,11 +949,73 @@ export class App {
     this.updateStatus();
     if (this.session.state.status === 'won') {
       this.sounds.win();
-      void this.board.celebrate().then(() => {
+      void this.board.celebrate(this.celebrationShape()).then(() => {
         this.showVictory();
         this.celebrateConstellations(this.recentUnlocks);
       });
     }
+  }
+
+  /**
+   * Figura de la celebración según la ocasión: corazón si se completó El Corazón de Diana, luna
+   * en las manos del día, aurora en desafíos y en el camino, lluvia de estrellas con un récord y
+   * la estrella de siempre en el resto.
+   */
+  private celebrationShape(): CelebrationShape {
+    if (completedBy(this.recentUnlocks, this.progress.unlocked).includes('heart')) return 'heart';
+    if (this.mode.kind === 'daily') return 'moon';
+    if (this.mode.kind === 'challenge' || this.mode.kind === 'path') return 'aurora';
+    if (this.lastResult?.record) return 'starfall';
+    return 'star';
+  }
+
+  /** Práctica: dice por qué no vale soltar las cartas en esa pila. */
+  private explainIllegal(fromPileId: string, index: number, toPileId: string | null): void {
+    if (!this.settings.winnableOnly) return;
+    if (toPileId === null) {
+      this.showToast(this.tr.t('illegal.no-target'));
+      return;
+    }
+    const state = this.session.state;
+    const from = state.piles.find((p) => p.id === fromPileId);
+    if (!from) return;
+    const reason = explainIllegal(state, fromPileId, toPileId, from.cards.length - index);
+    if (reason) this.showToast(this.tr.t(`illegal.${reason}`));
+  }
+
+  /** Repetición rápida de la partida ganada, desde el reparto. */
+  private playReplay(): void {
+    const log = this.session.snapshot();
+    const replay = sessionFor(this.session.variantId, {
+      seed: this.session.seed,
+      options: this.session.options,
+      autoFoundation: false,
+      replay: { moves: log.moves, cursor: 0 },
+    });
+    this.hideVictory();
+    this.stopReplay();
+    this.showToast(this.tr.t('replayRunning'));
+    this.board.render(replay.state, replay.layout, 'deal');
+    const tick = (): void => {
+      const step = replay.redo();
+      const last = step?.states.at(-1);
+      if (!last) {
+        this.stopReplay();
+        return;
+      }
+      this.board.render(last, replay.layout, 'animate');
+      this.replayTimer = window.setTimeout(tick, REPLAY_STEP_MS);
+    };
+    this.replayTimer = window.setTimeout(tick, 800);
+  }
+
+  /** Corta la repetición (o la termina) y vuelve a la mesa ganada con su panel. */
+  private stopReplay(): void {
+    if (this.replayTimer === null) return;
+    window.clearTimeout(this.replayTimer);
+    this.replayTimer = null;
+    this.board.render(this.session.state, this.session.layout, 'instant');
+    if (this.session.state.status === 'won') this.showVictory();
   }
 
   /** El desafío en curso, si hay. */
@@ -1115,6 +1206,21 @@ export class App {
     });
   }
 
+  /**
+   * Preferencias visuales del jugador que también valen en manos con opciones fijas (camino,
+   * mano del día, desafíos): el palo de Spider de un palo. No cambia la dificultad de la mano.
+   */
+  private withPreferences(variantId: string, options: unknown): unknown {
+    if (variantId !== 'spider' || !isPlainRecord(options)) return options;
+    const mine = this.settings.optionsByVariant['spider'];
+    if (!isPlainRecord(mine)) return options;
+    const out: Record<string, unknown> = { ...options };
+    for (const key of ['oneSuit', 'redSuit', 'blackSuit']) {
+      if (out[key] === undefined && mine[key] !== undefined) out[key] = mine[key];
+    }
+    return out;
+  }
+
   newGame(
     variantId: string,
     options: unknown,
@@ -1122,6 +1228,7 @@ export class App {
     verified = false,
     mode: GameMode = NORMAL_MODE,
   ): void {
+    options = this.withPreferences(variantId, options);
     this.searchToken++;
     this.searching = false;
     this.flushPending();
@@ -1289,7 +1396,12 @@ export class App {
       this.hideVictory();
       this.board.render(this.session.state, this.session.layout, 'instant');
     });
-    actions.append(again, look);
+    const replayButton = el('button', 'button', tr.t('replay'));
+    replayButton.type = 'button';
+    replayButton.addEventListener('click', () => {
+      this.playReplay();
+    });
+    actions.append(again, look, replayButton);
     const mode = this.mode;
     if (mode.kind === 'daily') {
       const share = el('button', 'button', tr.t('dailyShare'));
@@ -1376,6 +1488,7 @@ export class App {
     const renderFields = (): void => {
       fieldsHost.replaceChildren();
       for (const field of optionFields(draftVariant)) {
+        if (field.visible && !field.visible(draftOptions)) continue;
         const current = draftOptions[field.key];
         fieldsHost.appendChild(
           this.segmented(
@@ -1388,6 +1501,8 @@ export class App {
               : '',
             (value) => {
               draftOptions[field.key] = value;
+              // Cambiar la cantidad de palos muestra u oculta el selector de palo.
+              if (field.key === 'suits') renderFields();
             },
           ),
         );
@@ -1495,9 +1610,27 @@ export class App {
         },
       ),
     );
+    content.appendChild(
+      this.segmented(
+        tr.t('animationSpeed'),
+        [
+          { value: 'normal', label: tr.t('speedNormal') },
+          { value: 'fast', label: tr.t('speedFast') },
+        ],
+        this.settings.animationSpeed,
+        (value) => {
+          this.saveSettings({ animationSpeed: value === 'fast' ? 'fast' : 'normal' });
+          this.applyCosmetics();
+        },
+      ),
+    );
     toggle('showScore', this.settings.showScore, (on) => {
       this.saveSettings({ showScore: on });
       this.updateStatus();
+    });
+    toggle('ambientSound', this.settings.ambientSound, (on) => {
+      this.saveSettings({ ambientSound: on });
+      this.ambient.setEnabled(on); // este toque desbloquea el audio en iOS
     });
     toggle('ambience', this.settings.ambience, (on) => {
       this.saveSettings({ ambience: on });
