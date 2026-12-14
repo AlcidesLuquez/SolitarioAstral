@@ -54,13 +54,13 @@ export function createSounds(): Sounds {
       const ctx = audio();
       if (!ctx) return;
       const note = PLACE_NOTES[turn++ % PLACE_NOTES.length] ?? 440;
-      tone(ctx, note, ctx.currentTime, 0.12, 0.05);
+      tone(ctx, note, ctx.currentTime, 0.14, 0.14);
     },
     win() {
       const ctx = audio();
       if (!ctx) return;
       WIN_NOTES.forEach((note, i) => {
-        tone(ctx, note, ctx.currentTime + i * 0.12, 0.6, 0.06);
+        tone(ctx, note, ctx.currentTime + i * 0.12, 0.7, 0.16);
       });
     },
   };

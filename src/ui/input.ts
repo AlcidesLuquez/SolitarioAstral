@@ -22,6 +22,11 @@ export interface InputCallbacks {
   play(step: Step, mode: 'animate'): void;
   /** Se llama antes de cada interacción: termina animaciones encadenadas pendientes. */
   interrupt(): void;
+  /**
+   * La jugada no vale (para explicarlo en práctica): se soltó sobre `toPileId`, o se tocó una
+   * carta que no tiene ningún destino (`toPileId` null).
+   */
+  illegal?(fromPileId: string, index: number, toPileId: string | null): void;
 }
 
 interface Press {
@@ -42,8 +47,29 @@ export function attachInput(board: Board, callbacks: InputCallbacks): void {
   const root = board.element;
   let press: Press | null = null;
 
+  // iOS Safari no siempre respeta `touch-action: none`: dos toques rápidos sobre una carta
+  // hacían zoom y la mesa quedaba agrandada sin forma de volver. Cancelar el `touchend` evita
+  // el zoom por doble toque (y el clic sintético, que la mesa no usa: todo va por Pointer
+  // Events); `gesturestart` es el pellizco de iOS, que en la mesa tampoco tiene sentido.
+  root.addEventListener(
+    'touchend',
+    (event) => {
+      if (event.cancelable) event.preventDefault();
+    },
+    { passive: false },
+  );
+  root.addEventListener('gesturestart', (event) => {
+    event.preventDefault();
+  });
+
   root.addEventListener('pointerdown', (event) => {
     if (press !== null || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    // Si la página quedó con zoom (pellizco u otro camino), el toque la devuelve a su tamaño
+    // y no juega: con zoom las coordenadas del toque pueden no coincidir con la carta que se ve.
+    if (isZoomed()) {
+      resetZoom();
+      return;
+    }
     const hit = board.hit(event.target);
     if (!hit) return;
     callbacks.interrupt();
@@ -110,13 +136,26 @@ export function attachInput(board: Board, callbacks: InputCallbacks): void {
         callbacks.play(tap, 'animate');
       } else {
         board.settle(current.pileId, current.index, current.dx, current.dy);
+        // ¿Sobre qué pila se soltó? Si es otra, la jugada no valía ahí.
+        const over =
+          !cancelled && lead && zones
+            ? bestDropTarget(
+                lead,
+                [...zones.keys()].filter((id) => id !== current.pileId),
+                zones,
+              )
+            : null;
+        if (over) callbacks.illegal?.(current.pileId, current.index, over);
       }
       return;
     }
     if (cancelled) return;
     const step = session.tap(current.pileId, current.index);
     if (step) callbacks.play(step, 'animate');
-    else board.shake(current.pileId, current.index);
+    else {
+      board.shake(current.pileId, current.index);
+      if (current.index >= 0) callbacks.illegal?.(current.pileId, current.index, null);
+    }
   };
 
   root.addEventListener('pointerup', (event) => {
@@ -128,5 +167,21 @@ export function attachInput(board: Board, callbacks: InputCallbacks): void {
   // iOS: evitar el menú contextual por pulsación larga sobre las cartas.
   root.addEventListener('contextmenu', (event) => {
     event.preventDefault();
+  });
+}
+
+function isZoomed(): boolean {
+  const scale = window.visualViewport?.scale ?? 1;
+  return scale > 1.01;
+}
+
+/** iOS: reescribir el viewport hace que Safari vuelva a la escala inicial. */
+function resetZoom(): void {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (!meta) return;
+  const content = meta.content;
+  meta.content = `${content}, minimum-scale=1`;
+  window.requestAnimationFrame(() => {
+    meta.content = content;
   });
 }

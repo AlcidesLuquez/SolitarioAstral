@@ -19,6 +19,9 @@
   --card-face-edge: #c9b68a;
   --card-ornament: #7d8f5f; /* orla vegetal (verde musgo suave) */
   --card-ornament-opacity: 0.85;
+  /* Orlas coleccionables de las figuras (v2). */
+  --orla-leaf: #4f7d48;
+  --orla-heart: #c4566c;
 
   /* Palos: "rojos" cobre, "negros" índigo. Se distinguen por color y por forma. */
   --suit-red: #a23a1f;
@@ -38,6 +41,12 @@
   --night-star: #f3dc9a;
   /* Corazón sobre fondo nocturno (pantalla de inicio): rosa cálido, legible sobre --night. */
   --heart-on-night: #d4687a;
+  /* Matiz de la estación sobre la mesa (v2): muy tenue, nunca toca las cartas. */
+  --season-spring: #8fd18a;
+  --season-summer: #f0c46a;
+  --season-autumn: #d98a4a;
+  --season-winter: #a9c8ec;
+  --season-tint-opacity: 0.16;
 
   /* Pilas vacías: contorno rúnico tenue. */
   --slot-outline: #c9b68a;
@@ -47,6 +56,7 @@
   /* Texto sobre la mesa */
   --text-on-table: #ece3c9;
   --text-on-table-muted: #a9b2c4;
+  --line-subtle: rgba(233, 211, 154, 0.18);
 
   /* Tipografía */
   --font-title: 'Cormorant', 'Iowan Old Style', Georgia, serif;
@@ -101,8 +111,16 @@
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* Velocidad "normal" (v2): un poco más lenta que la original, que queda como "rápida". */
+:root[data-speed='normal'] {
+  --motion-fast: 200ms;
+  --motion-medium: 320ms;
+  --motion-slow: 420ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root,
+  :root[data-speed='normal'] {
     --motion-fast: 0ms;
     --motion-medium: 0ms;
     --motion-slow: 0ms;

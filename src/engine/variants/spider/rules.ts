@@ -67,7 +67,10 @@ function removeCompleted(piles: readonly Pile[], columnIds: readonly string[]): 
 }
 
 function deal(seed: string, options: SpiderOptions): SpiderState {
-  const deck = shuffle(createSpiderCards(options.suits), createRng(seed, 'spider'));
+  const deck = shuffle(
+    createSpiderCards(options.suits, options.oneSuit, [options.blackSuit, options.redSuit]),
+    createRng(seed, 'spider'),
+  );
   const columns: Card[][] = SP_TABLEAUS.map(() => []);
   let next = 0;
   // Reparto por filas: la fila r pone una carta en cada columna que todavía no está completa.

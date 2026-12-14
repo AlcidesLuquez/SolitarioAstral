@@ -5,6 +5,8 @@
 import {
   createRegistry,
   freeCellRules,
+  yukonRules,
+  scorpionRules,
   heuristic,
   klondikeRules,
   searchFor,
@@ -14,7 +16,13 @@ import {
   type GameState,
 } from '../engine';
 
-const rulesById = createRegistry([klondikeRules, spiderRules, freeCellRules]);
+const rulesById = createRegistry([
+  klondikeRules,
+  spiderRules,
+  freeCellRules,
+  yukonRules,
+  scorpionRules,
+]);
 
 export interface Clock {
   now(): number;

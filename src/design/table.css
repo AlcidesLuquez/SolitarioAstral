@@ -1,7 +1,8 @@
 /*
- * Mesa: cielo nocturno profundo que baja hacia el musgo, con estrellas y constelaciones tenues
- * en mosaico. Los colores de table-sky.svg replican --table-star y --table-line (un SVG usado
- * como imagen de fondo no puede leer variables CSS).
+ * Mesa: cielo nocturno profundo que baja hacia el musgo, con estrellas sueltas en mosaico. Las
+ * constelaciones no están en el mosaico: son las de los logros (src/ui/sky.ts), que se encienden
+ * y se unen a medida que se consiguen. El color de table-sky.svg replica --table-star (un SVG
+ * usado como imagen de fondo no puede leer variables CSS).
  */
 .table {
   background-color: var(--table-bg-mid);
@@ -20,4 +21,67 @@
     100% 100%;
   background-attachment: scroll;
   color: var(--text-on-table);
+}
+
+/*
+ * Fondos coleccionables (v2), elegidos en Opciones: `data-table` en el <body>. Mismos tonos de
+ * texto que la mesa de noche (el contraste de la barra y los controles no cambia).
+ */
+.table[data-table='forest'] {
+  --table-bg-top: #08121f;
+  --table-bg-mid: #0b1b24;
+  --table-bg-bottom: #0d2818;
+  background-image:
+    url('./table-sky.svg'), url('./table-forest.svg'),
+    linear-gradient(
+      180deg,
+      var(--table-bg-top) 0%,
+      var(--table-bg-mid) 60%,
+      var(--table-bg-bottom) 100%
+    );
+  background-size:
+    600px 600px,
+    600px 160px,
+    100% 100%;
+  background-position:
+    0 0,
+    left bottom,
+    0 0;
+  background-repeat: repeat, repeat-x, no-repeat;
+}
+.table[data-table='dawn'] {
+  --table-bg-top: #0c1738;
+  --table-bg-mid: #2a2350;
+  --table-bg-bottom: #5a3048;
+  background-image:
+    url('./table-sky.svg'),
+    radial-gradient(90% 35% at 50% 100%, rgb(240 160 110 / 0.35), transparent 70%),
+    linear-gradient(
+      180deg,
+      var(--table-bg-top) 0%,
+      var(--table-bg-mid) 60%,
+      var(--table-bg-bottom) 100%
+    );
+  background-size:
+    600px 600px,
+    100% 100%,
+    100% 100%;
+}
+.table[data-table='snow'] {
+  --table-bg-top: #101d33;
+  --table-bg-mid: #18294a;
+  --table-bg-bottom: #2b3d5c;
+  background-image:
+    url('./table-snow.svg'),
+    radial-gradient(120% 40% at 50% 105%, rgb(220 234 250 / 0.22), transparent 70%),
+    linear-gradient(
+      180deg,
+      var(--table-bg-top) 0%,
+      var(--table-bg-mid) 55%,
+      var(--table-bg-bottom) 100%
+    );
+  background-size:
+    300px 300px,
+    100% 100%,
+    100% 100%;
 }

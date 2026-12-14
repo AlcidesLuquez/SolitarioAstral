@@ -4,6 +4,11 @@ import { es } from '../../src/ui/i18n/es';
 import { ru } from '../../src/ui/i18n/ru';
 import { HELP, helpFor } from '../../src/ui/i18n/help';
 import { variantRegistry } from '../../src/engine';
+import { ACHIEVEMENTS, CONSTELLATIONS } from '../../src/pwa/achievements';
+import { MOON_PHASES } from '../../src/pwa/moon';
+import { CHALLENGES } from '../../src/pwa/challenges';
+import { BACKS, ORLAS, TABLES } from '../../src/pwa/collection';
+import { ACHIEVEMENT_TEXT } from '../../src/ui/i18n/achievements';
 
 describe('i18n', () => {
   it('detecta ruso si el dispositivo lo tiene entre sus idiomas; si no, español', () => {
@@ -59,5 +64,49 @@ describe('i18n', () => {
     expect(createTranslator('ru').t('victoryBody', { ...params, moves: '3 хода' })).toBe(
       'Решено за 3 хода · 1:05',
     );
+  });
+
+  it('cada logro y constelación tiene nombre y descripción en los dos idiomas', () => {
+    for (const locale of ['es', 'ru'] as const) {
+      const text = ACHIEVEMENT_TEXT[locale];
+      for (const c of CONSTELLATIONS) expect(text.constellations[c]).toBeTruthy();
+      for (const a of ACHIEVEMENTS) {
+        expect(text.achievements[a.id]?.name, `${locale} ${a.id}`).toBeTruthy();
+        expect(text.achievements[a.id]?.desc, `${locale} ${a.id}`).toBeTruthy();
+      }
+      expect(Object.keys(text.achievements).sort()).toEqual(ACHIEVEMENTS.map((a) => a.id).sort());
+    }
+  });
+
+  it('cada fase de la luna tiene nombre en los dos idiomas', () => {
+    for (const name of MOON_PHASES) {
+      expect(es[`moon.${name}`]).toBeTruthy();
+      expect(ru[`moon.${name}`]).toBeTruthy();
+    }
+  });
+
+  it('cada coleccionable tiene nombre en los dos idiomas', () => {
+    const keys = [
+      ...BACKS.map((id) => `collect.back.${id}`),
+      ...TABLES.map((id) => `collect.table.${id}`),
+      ...ORLAS.map((id) => `collect.orla.${id}`),
+    ];
+    const esTable: Readonly<Record<string, string>> = es;
+    const ruTable: Readonly<Record<string, string>> = ru;
+    for (const key of keys) {
+      expect(esTable[key]).toBeTruthy();
+      expect(ruTable[key]).toBeTruthy();
+    }
+  });
+
+  it('cada desafío tiene nombre y descripción en los dos idiomas', () => {
+    const esTable: Readonly<Record<string, string>> = es;
+    const ruTable: Readonly<Record<string, string>> = ru;
+    for (const { id } of CHALLENGES) {
+      for (const key of [`challenge.${id}`, `challenge.${id}.desc`]) {
+        expect(esTable[key]).toBeTruthy();
+        expect(ruTable[key]).toBeTruthy();
+      }
+    }
   });
 });

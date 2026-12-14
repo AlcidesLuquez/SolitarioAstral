@@ -16,6 +16,7 @@ import {
   parseSeed,
   verificationPlan,
   VERIFIED_SPIDER_2_SUITS,
+  SPIDER_DEFAULTS,
 } from '../../../src/engine';
 import { freecell } from '../../helpers/freecell';
 import { klondike, run } from '../../helpers/klondike';
@@ -65,7 +66,7 @@ describe('solver', () => {
   }, 30_000);
 
   it('Spider de 1 palo: solución reproducible', () => {
-    const start = spiderRules.deal(SEED, { suits: 1, allowDealWithEmpty: false });
+    const start = spiderRules.deal(SEED, { ...SPIDER_DEFAULTS, suits: 1 });
     const result = solve(spiderRules, start, { maxNodes: 20_000, successors: spiderSuccessors });
     expect(result.kind).toBe('solved');
     if (result.kind === 'solved') expect(replays(spiderRules, start, result.moves)).toBe(true);
@@ -150,7 +151,7 @@ describe('semillas pre-verificadas', () => {
   });
 
   it('el plan de Spider 2 palos usa la lista', () => {
-    const state = spiderRules.deal(SEED, { suits: 2, allowDealWithEmpty: false });
+    const state = spiderRules.deal(SEED, { ...SPIDER_DEFAULTS, suits: 2 });
     expect(verificationPlan(state)).toEqual({ kind: 'list', seeds: VERIFIED_SPIDER_2_SUITS });
   });
 });

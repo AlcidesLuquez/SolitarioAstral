@@ -8,7 +8,10 @@ import {
   klondikeRules,
   parseSeed,
   spiderRules,
+  yukonRules,
+  scorpionRules,
   variantRegistry,
+  explainIllegal,
 } from '../engine';
 import { LOCALES } from '../design/labels';
 import { Board, type RenderMode } from './board';
@@ -25,6 +28,47 @@ import { createSounds } from './sound';
 import { createSession, type Session, type SessionInit, type Step } from './session';
 import { optionFields } from './variant-options';
 import { parseSavedGame, type SavedGame } from '../pwa/saved-game';
+import {
+  dailySeed,
+  MOON_HAND_KEY,
+  MOON_HANDS,
+  parseDailyLog,
+  recordDaily,
+  type DailyLog,
+} from '../pwa/daily';
+import { moonPhaseForDay, specialMoonDay } from '../pwa/moon';
+import {
+  hemisphereFromTimeZone,
+  seasonOf,
+  solarEventKind,
+  solarEventOn,
+  type Hemisphere,
+} from '../pwa/seasons';
+import { moonIcon } from './moon-icon';
+import { createAmbient } from './ambient';
+import { parseWeeklyLog, recordWeek, type WeeklyLog } from '../pwa/weekly';
+import type { CelebrationShape } from './board';
+import { brokenRule, challengeById, type Challenge } from '../pwa/challenges';
+import { score } from '../pwa/score';
+import { addBest, addChallenge, parseRecords, type Records } from '../pwa/records';
+import {
+  completePathLevel,
+  FOREST_PATH,
+  isLevelOpen,
+  parsePathProgress,
+  type PathProgress,
+} from '../pwa/forest-path';
+import { collectionField, collectionItemName } from './collection-view';
+import {
+  BACKS,
+  effectiveChoice,
+  newlyCollected,
+  ORLAS,
+  REQUIREMENTS,
+  TABLES,
+} from '../pwa/collection';
+import { moonName } from './daily-view';
+import { NORMAL_MODE, type GameMode } from '../pwa/game-mode';
 import { parseSettings, type Settings } from '../pwa/settings';
 import {
   EMPTY_STATS,
@@ -38,12 +82,35 @@ import {
   type Stats,
   type StatsTable,
 } from '../pwa/stats';
-import type { KeyValueStore } from '../pwa/storage';
+import { isRecord as isPlainRecord, type KeyValueStore } from '../pwa/storage';
+import {
+  completedBy,
+  constellationProgress,
+  evaluateAchievements,
+  type ConstellationId,
+} from '../pwa/achievements';
+import {
+  addRecord,
+  localDay,
+  parseProgress,
+  unlock,
+  type GameRecord,
+  type Progress,
+} from '../pwa/progress';
+import { ACHIEVEMENT_TEXT, achievementText } from './i18n/achievements';
+import { constellationSvg, skyBackdrop } from './sky';
 
 /** Claves de almacenamiento (con el prefijo versionado de `storage.ts`). */
 const KEY_GAME = 'game';
 const KEY_SETTINGS = 'settings';
 const KEY_STATS = 'stats';
+const KEY_PROGRESS = 'progress';
+const KEY_DAILY = 'daily';
+const KEY_RECORDS = 'records';
+const KEY_PATH = 'path';
+const KEY_WEEKLY = 'weekly';
+/** Pausa entre jugadas de la repetición de la victoria. */
+const REPLAY_STEP_MS = 200;
 
 /** Tiempo máximo para encontrar una mano ganable; después se reparte una sin verificar. */
 const WINNABLE_TIME_LIMIT_MS = 6000;
@@ -59,6 +126,10 @@ function sessionFor(variantId: string, init: SessionInit): Session {
       return createSession(freeCellRules, init);
     case 'spider':
       return createSession(spiderRules, init);
+    case 'yukon':
+      return createSession(yukonRules, init);
+    case 'scorpion':
+      return createSession(scorpionRules, init);
     case 'klondike':
     default:
       return createSession(klondikeRules, init);
@@ -66,6 +137,14 @@ function sessionFor(variantId: string, init: SessionInit): Session {
 }
 
 /** Nombre de una variante del registro en el idioma actual. */
+/** `AAAA-MM-DD` (día local) → "14 de diciembre de 2026" / "14 декабря 2026 г.". */
+function formatDay(day: string, locale: Locale): string {
+  const [y = 1970, m = 1, d = 1] = day.split('-').map(Number);
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(
+    new Date(y, m - 1, d),
+  );
+}
+
 function variantName(tr: Translator, id: string): string {
   // Cada id del registro tiene su clave `variant.<id>` en es.ts y ru.ts (lo verifica un test).
   return tr.t(`variant.${id}` as MessageKey);
@@ -99,6 +178,7 @@ export class App {
   private readonly statusBadge = el('button', 'status__badge');
   private readonly statusMoves = el('span', 'status__moves');
   private readonly statusTimer = el('span', 'status__timer');
+  private readonly statusScore = el('span', 'status__score');
   private readonly completeButton = el('button', 'complete-button');
   private readonly toast = el('div', 'toast');
   /** Región invisible que lee el lector de pantalla al mover el cursor del teclado. */
@@ -118,6 +198,41 @@ export class App {
   private readonly store: KeyValueStore;
   private settings: Settings;
   private stats: StatsTable;
+  /** Registro de partidas y logros (v2). */
+  private progress: Progress;
+  /** Manos del día jugadas (v2). */
+  private dailyLog: DailyLog;
+  /** Récords por juego y desafíos superados (v2). */
+  private records: Records;
+  /** Tramos superados del camino del bosque (v2). */
+  private pathProgress: PathProgress;
+  /** Partidas por semana (v2). */
+  private weekly: WeeklyLog;
+  private readonly ambient = createAmbient();
+  /** Repetición de la victoria en curso (temporizador). */
+  private replayTimer: number | null = null;
+  /** Regla del desafío ya rota en esta partida (se avisa una sola vez). */
+  private challengeBroken = false;
+  /** Resultado de la última victoria, para el panel: puntaje, récord y desafío. */
+  private lastResult: {
+    score: number;
+    record: boolean;
+    challenge: boolean;
+    path: boolean;
+  } | null = null;
+  /** Modo de la partida en curso: normal, del día, desafío o camino. */
+  private mode: GameMode = NORMAL_MODE;
+  /** Deshacer y pistas de la partida actual (para los logros). */
+  private undos = 0;
+  private hints = 0;
+  /** Logros que desbloqueó la última victoria (se muestran en el panel). */
+  private recentUnlocks: readonly string[] = [];
+  /** Logros desbloqueados al abrir (por progreso anterior): se avisan al cerrar la portada. */
+  private startupUnlocks: readonly string[] = [];
+  /** Fondo vivo: las constelaciones de logros en el cielo de la mesa. */
+  private skyLayer: HTMLElement = el('div', 'sky-backdrop');
+  private readonly seasonLayer = el('div', 'season-layer');
+  private readonly statusSky = el('span', 'status__sky');
   /** Estado de la partida para estadísticas y reloj (se guarda junto con los moves). */
   private counted = false;
   private recordedWin = false;
@@ -137,21 +252,32 @@ export class App {
     this.store = store;
     this.settings = parseSettings(store.read(KEY_SETTINGS));
     this.stats = parseStatsTable(store.read(KEY_STATS));
+    this.progress = parseProgress(store.read(KEY_PROGRESS));
+    this.dailyLog = parseDailyLog(store.read(KEY_DAILY));
+    this.records = parseRecords(store.read(KEY_RECORDS));
+    this.pathProgress = parsePathProgress(store.read(KEY_PATH));
+    this.weekly = parseWeeklyLog(store.read(KEY_WEEKLY));
     const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
 
     const status = el('header', 'status');
+    this.statusSky.setAttribute('role', 'img');
     status.append(
+      this.statusSky,
       this.statusVariant,
       this.statusSeed,
       this.statusBadge,
       this.statusMoves,
+      this.statusScore,
       this.statusTimer,
     );
     const boardHost = el('main', 'board-host');
     const nav = el('nav', 'controls');
     root.append(status, boardHost, nav, this.sheet, this.help, this.victory, this.cover);
+    root.prepend(this.seasonLayer, this.skyLayer);
+    this.refreshSky();
+    this.refreshAmbience();
     this.statusBadge.type = 'button';
     this.statusBadge.addEventListener('click', () => {
       this.openHelp(this.session.variantId);
@@ -162,6 +288,7 @@ export class App {
 
     this.board = new Board(boardHost, this.tr);
     this.board.setLargeIndices(this.settings.largeIndices);
+    this.applyCosmetics();
     this.sounds.setEnabled(this.settings.sound);
     this.completeButton.type = 'button';
     this.completeButton.hidden = true;
@@ -179,10 +306,10 @@ export class App {
     this.session = this.resumeOrStart(parseSavedGame(store.read(KEY_GAME)));
 
     this.addControl(nav, 'newGame', 'newGame', () => {
-      this.startRandomGame(this.session.variantId, this.session.options);
+      this.newRandomGame();
     });
     this.addControl(nav, 'undo', 'undo', () => {
-      this.step(this.session.undo());
+      this.undo();
     });
     this.addControl(nav, 'redo', 'redo', () => {
       this.step(this.session.redo());
@@ -201,6 +328,10 @@ export class App {
       },
       interrupt: () => {
         this.flushPending();
+        this.stopReplay();
+      },
+      illegal: (fromPileId, index, toPileId) => {
+        this.explainIllegal(fromPileId, index, toPileId);
       },
     });
 
@@ -241,12 +372,15 @@ export class App {
       const key = event.key.toLowerCase();
       if (key !== 'z' && key !== 'y') return;
       event.preventDefault();
-      this.step(key === 'y' || event.shiftKey ? this.session.redo() : this.session.undo());
+      if (key === 'y' || event.shiftKey) this.step(this.session.redo());
+      else this.undo();
     });
 
     // Al pasar a segundo plano se pausa el reloj y se guarda (iOS puede cerrar la app ahí).
     document.addEventListener('visibilitychange', () => {
       this.syncClock();
+      this.ambient.setPaused(document.hidden);
+      if (!document.hidden) this.refreshAmbience(); // pudo cambiar el día
       this.save();
     });
     window.addEventListener('pagehide', () => {
@@ -267,7 +401,154 @@ export class App {
     this.updateTexts();
     this.board.render(this.session.state, this.session.layout, 'instant');
     this.updateStatus();
+    // Logros acumulativos que ya se cumplían con el progreso guardado (por ejemplo, de la 1.x).
+    this.startupUnlocks = this.checkAchievements(null);
     this.openCover();
+  }
+
+  private undo(): void {
+    if (this.challenge()?.rules.noUndo) return; // el desafío no deja deshacer
+    const step = this.session.undo();
+    if (!step) return;
+    this.undos++;
+    this.step(step);
+    this.announceUnlocks(this.checkAchievements(null));
+  }
+
+  /* ---------------- Progreso y logros ---------------- */
+
+  /** Evalúa los logros, guarda los nuevos y los devuelve. */
+  private checkAchievements(record: GameRecord | null): readonly string[] {
+    const ids = evaluateAchievements(
+      {
+        record,
+        stats: this.stats,
+        journal: this.progress.journal,
+        live: { undos: this.undos, hints: this.hints },
+        daily: this.dailyLog,
+      },
+      this.progress.unlocked,
+    );
+    if (ids.length > 0) {
+      this.progress = unlock(this.progress, ids, localDay(new Date()));
+      this.store.write(KEY_PROGRESS, this.progress);
+      this.refreshSky();
+    }
+    return ids;
+  }
+
+  /** Reverso, orla y fondo elegidos, si están desbloqueados (si no, los de base). */
+  private applyCosmetics(): void {
+    document.documentElement.dataset['speed'] = this.settings.animationSpeed;
+    const unlocked = this.progress.unlocked;
+    const back = effectiveChoice(BACKS, REQUIREMENTS.back, this.settings.back, unlocked);
+    const orla = effectiveChoice(ORLAS, REQUIREMENTS.orla, this.settings.orla, unlocked);
+    const table = effectiveChoice(TABLES, REQUIREMENTS.table, this.settings.table, unlocked);
+    document.body.dataset['table'] = table;
+    this.board.setCosmetics(back, orla);
+  }
+
+  /** Redibuja el fondo con las estrellas encendidas según los logros. */
+  private refreshSky(): void {
+    const unlocked = this.progress.unlocked;
+    const next = skyBackdrop(constellationProgress(unlocked), unlocked);
+    this.skyLayer.replaceWith(next);
+    this.skyLayer = next;
+  }
+
+  /** Registra la partida (ganada o abandonada) y evalúa los logros. */
+  private finishGame(won: boolean): readonly string[] {
+    const record: GameRecord = {
+      variant: this.session.variantId,
+      options: this.session.options,
+      seed: this.session.seed,
+      practice: this.verified,
+      won,
+      moves: this.session.state.moveCount,
+      timeMs: Math.round(this.currentElapsed()),
+      undos: this.undos,
+      hints: this.hints,
+      day: localDay(new Date()),
+    };
+    this.progress = addRecord(this.progress, record);
+    this.store.write(KEY_PROGRESS, this.progress);
+    this.weekly = recordWeek(this.weekly, record.day, record.variant, won);
+    this.store.write(KEY_WEEKLY, this.weekly);
+    this.lastResult = null;
+    if (won) {
+      const points = this.liveScore();
+      const best = { score: points, moves: record.moves, timeMs: record.timeMs, day: record.day };
+      const [records, isRecord] = addBest(this.records, record.variant, best);
+      const challenge = this.challenge();
+      const passed = challenge !== null && !this.checkChallenge(true);
+      this.records = challenge && passed ? addChallenge(records, challenge.id, best) : records;
+      this.store.write(KEY_RECORDS, this.records);
+      this.lastResult = { score: points, record: isRecord, challenge: passed, path: false };
+      if (this.mode.kind === 'path') {
+        this.pathProgress = completePathLevel(this.pathProgress, this.mode.level, {
+          moves: record.moves,
+          timeMs: record.timeMs,
+        });
+        this.store.write(KEY_PATH, this.pathProgress);
+        this.lastResult = { ...this.lastResult, path: true };
+      }
+    }
+    if (this.mode.kind === 'daily') {
+      const key = this.mode.moon ? MOON_HAND_KEY : record.variant;
+      this.dailyLog = recordDaily(this.dailyLog, this.mode.day, key, {
+        won,
+        moves: record.moves,
+        timeMs: record.timeMs,
+      });
+      this.store.write(KEY_DAILY, this.dailyLog);
+    }
+    return this.checkAchievements(record);
+  }
+
+  /** "✦ Logro nuevo: …" con los nombres en el idioma actual. */
+  private unlockMessage(ids: readonly string[]): string {
+    const names = ids.map((id) => achievementText(this.tr.locale, id).name).join(', ');
+    return this.tr.t(ids.length === 1 ? 'newAchievement' : 'newAchievements', { names });
+  }
+
+  private announceUnlocks(ids: readonly string[]): void {
+    if (ids.length === 0) return;
+    const after = this.progress.unlocked;
+    const before = Object.fromEntries(Object.entries(after).filter(([id]) => !ids.includes(id)));
+    const items = newlyCollected(before, after).map((item) =>
+      collectionItemName(this.tr, item.kind, item.id),
+    );
+    const extra =
+      items.length > 0 ? ` · ${this.tr.t('collectNew', { names: items.join(', ') })}` : '';
+    this.showToast(this.unlockMessage(ids) + extra);
+    this.celebrateConstellations(ids);
+  }
+
+  /** Si los logros nuevos completaron una constelación, se dibuja sobre la mesa. */
+  private celebrateConstellations(ids: readonly string[]): void {
+    const done = completedBy(ids, this.progress.unlocked)[0];
+    if (done) this.showConstellation(done);
+  }
+
+  /** Celebración: la constelación completa aparece, se traza y se desvanece. */
+  private showConstellation(id: ConstellationId): void {
+    const progress = constellationProgress(this.progress.unlocked).find((c) => c.id === id);
+    if (!progress) return;
+    const name = ACHIEVEMENT_TEXT[this.tr.locale].constellations[id];
+    const overlay = el('div', 'constellation-show');
+    overlay.setAttribute('role', 'status');
+    overlay.append(
+      constellationSvg(progress, this.progress.unlocked, { label: () => '' }),
+      el('p', 'constellation-show__name', this.tr.t('constellationComplete', { name })),
+    );
+    const remove = (): void => {
+      overlay.remove();
+    };
+    overlay.addEventListener('click', remove);
+    overlay.addEventListener('animationend', (event) => {
+      if (event.target === overlay) remove();
+    });
+    this.root.appendChild(overlay);
   }
 
   /* ---------------- Portada ---------------- */
@@ -292,6 +573,15 @@ export class App {
         currentVariant: this.session.variantId,
         stats: this.stats,
         variantName: (id) => variantName(tr, id),
+        unlocked: this.progress.unlocked,
+        achievementText: (id) => achievementText(tr.locale, id),
+        constellationName: (id) => ACHIEVEMENT_TEXT[tr.locale].constellations[id],
+        formatDay: (day) => formatDay(day, tr.locale),
+        daily: { today: localDay(new Date()), log: this.dailyLog },
+        records: this.records,
+        path: this.pathProgress,
+        journal: this.progress.journal,
+        weekly: this.weekly,
       },
       {
         continueGame: () => {
@@ -299,7 +589,30 @@ export class App {
         },
         newGame: (variantId) => {
           this.cover.close();
+          this.announceStartupUnlocks();
           this.startRandomGame(variantId, this.settings.optionsByVariant[variantId]);
+        },
+        playDaily: (variantId) => {
+          this.cover.close();
+          this.announceStartupUnlocks();
+          this.startDaily(variantId);
+        },
+        shareDaily: (variantId, day) => this.shareDaily(variantId, day),
+        playPath: (level) => {
+          this.cover.close();
+          this.announceStartupUnlocks();
+          this.startPathLevel(level);
+        },
+        replayRecord: (record) => {
+          if (!variantRegistry.ids.includes(record.variant)) return;
+          this.cover.close();
+          this.announceStartupUnlocks();
+          this.newGame(record.variant, record.options, record.seed, record.practice, NORMAL_MODE);
+        },
+        playChallenge: (id) => {
+          this.cover.close();
+          this.announceStartupUnlocks();
+          this.startChallenge(id);
         },
         openOptions: () => {
           this.cover.close();
@@ -310,9 +623,15 @@ export class App {
     );
   }
 
+  private announceStartupUnlocks(): void {
+    this.announceUnlocks(this.startupUnlocks);
+    this.startupUnlocks = [];
+  }
+
   /** Cierra la portada sin elegir partida nueva: retoma la guardada o reparte la de la mesa. */
   private closeCover(): void {
     this.cover.close();
+    this.announceStartupUnlocks();
     const fresh = this.session.state.moveCount === 0;
     if (fresh && !this.session.restored && !this.verified && this.settings.winnableOnly) {
       // Con el modo práctica, la mano de la mesa no está verificada: se busca una.
@@ -343,6 +662,7 @@ export class App {
       button.setAttribute('aria-label', this.tr.t(key));
     }
     this.root.setAttribute('aria-label', this.tr.t('appTitle'));
+    this.refreshAmbience();
     document.title = this.tr.t('appTitle');
   }
 
@@ -351,7 +671,13 @@ export class App {
     this.statusVariant.textContent = variantName(this.tr, this.session.variantId);
     this.statusSeed.textContent = this.searching
       ? this.tr.t('searchingWinnable')
-      : formatSeed(this.session.seed);
+      : this.mode.kind === 'daily'
+        ? `${formatSeed(this.session.seed)} · ${this.tr.t('dailyBadge')}`
+        : this.mode.kind === 'path'
+          ? this.tr.t('pathBadge', { n: String(this.mode.level + 1) })
+          : this.mode.kind === 'challenge'
+            ? `${formatSeed(this.session.seed)} · ${this.tr.t(this.challengeBroken ? 'challengeBadgeBroken' : 'challengeBadge')}`
+            : formatSeed(this.session.seed);
     this.statusBadge.hidden = !this.verified || this.searching;
     this.statusBadge.textContent = `✦ ${this.tr.t('verifiedBadge')}`;
     this.statusBadge.title = this.tr.t('dealVerified');
@@ -362,10 +688,17 @@ export class App {
     this.statusMoves.textContent = this.tr.plural('moves', state.moveCount);
     const undo = this.controls.get('undo');
     const redo = this.controls.get('redo');
-    if (undo) undo.button.disabled = !this.session.canUndo();
+    const rules = this.challenge()?.rules;
+    if (undo) undo.button.disabled = !this.session.canUndo() || rules?.noUndo === true;
     if (redo) redo.button.disabled = !this.session.canRedo();
     const hint = this.controls.get('hint');
-    if (hint) hint.button.disabled = state.status !== 'playing' || this.searching;
+    if (hint) {
+      hint.button.disabled = state.status !== 'playing' || this.searching || rules?.noHint === true;
+    }
+    this.statusScore.hidden = !this.settings.showScore;
+    if (this.settings.showScore) {
+      this.statusScore.textContent = this.tr.t('scoreShort', { n: String(this.liveScore()) });
+    }
     this.completeButton.hidden = this.searching || !this.session.canAutoComplete();
     this.completeButton.textContent = this.tr.t('complete');
     this.trackProgress();
@@ -392,6 +725,7 @@ export class App {
   /** Pide al solver (en el worker) el próximo move y lo resalta sobre la mesa. */
   private requestHint(): void {
     if (this.searching || this.hintPending || this.session.state.status !== 'playing') return;
+    if (this.challenge()?.rules.noHint) return; // el desafío no deja pedir pistas
     this.flushPending();
     const session = this.session;
     const state = session.state;
@@ -415,6 +749,8 @@ export class App {
         const size = state.piles.find((p) => p.id === view.from)?.cards.length ?? 0;
         this.board.showHint(view.from, size - view.count, view.to);
       }
+      this.hints++;
+      this.announceUnlocks(this.checkAchievements(null));
       if (!result.solved) this.showToast(this.tr.t('hintUnsure'));
     });
   }
@@ -436,6 +772,20 @@ export class App {
         this.recordedWin = saved.recordedWin;
         this.verified = saved.verified;
         this.elapsedMs = saved.elapsedMs;
+        this.undos = saved.undos;
+        this.hints = saved.hints;
+        this.mode = saved.mode;
+        // Un desafío ya roto al guardarlo no se vuelve a avisar al abrir.
+        const challenge = saved.mode.kind === 'challenge' ? challengeById(saved.mode.id) : null;
+        this.challengeBroken =
+          challenge !== null &&
+          challenge !== undefined &&
+          brokenRule(challenge.rules, {
+            undos: saved.undos,
+            hints: saved.hints,
+            moves: session.state.moveCount,
+            timeMs: saved.elapsedMs,
+          }) !== null;
         this.creditedMs = saved.creditedMs;
         return session;
       }
@@ -487,6 +837,8 @@ export class App {
   /** Después de cada cambio: reloj, estadísticas (una vez por partida) y guardado. */
   private trackProgress(): void {
     const state = this.session.state;
+    // Con la partida ganada ya no se avisa (el panel de victoria lo dice).
+    this.checkChallenge(state.status === 'won');
     if (!this.counted && state.moveCount > 0) {
       this.counted = true;
       this.updateStats(recordPlayed);
@@ -496,6 +848,10 @@ export class App {
       this.recordedWin = true;
       const time = this.currentElapsed();
       this.updateStats((stats) => recordWin(stats, time, state.moveCount));
+      this.recentUnlocks = this.finishGame(true);
+    } else {
+      // Logros que se cumplen jugando (primera partida, minutos jugados…): se avisan en el momento.
+      this.announceUnlocks(this.checkAchievements(null));
     }
     this.save();
   }
@@ -519,6 +875,9 @@ export class App {
       counted: this.counted,
       recordedWin: this.recordedWin,
       verified: this.verified,
+      undos: this.undos,
+      hints: this.hints,
+      mode: this.mode,
     };
     this.store.write(KEY_GAME, saved);
   }
@@ -590,9 +949,235 @@ export class App {
     this.updateStatus();
     if (this.session.state.status === 'won') {
       this.sounds.win();
-      void this.board.celebrate().then(() => {
+      void this.board.celebrate(this.celebrationShape()).then(() => {
         this.showVictory();
+        this.celebrateConstellations(this.recentUnlocks);
       });
+    }
+  }
+
+  /**
+   * Figura de la celebración según la ocasión: corazón si se completó El Corazón de Diana, luna
+   * en las manos del día, aurora en desafíos y en el camino, lluvia de estrellas con un récord y
+   * la estrella de siempre en el resto.
+   */
+  private celebrationShape(): CelebrationShape {
+    if (completedBy(this.recentUnlocks, this.progress.unlocked).includes('heart')) return 'heart';
+    if (this.mode.kind === 'daily') return 'moon';
+    if (this.mode.kind === 'challenge' || this.mode.kind === 'path') return 'aurora';
+    if (this.lastResult?.record) return 'starfall';
+    return 'star';
+  }
+
+  /** Práctica: dice por qué no vale soltar las cartas en esa pila. */
+  private explainIllegal(fromPileId: string, index: number, toPileId: string | null): void {
+    if (!this.settings.winnableOnly) return;
+    if (toPileId === null) {
+      this.showToast(this.tr.t('illegal.no-target'));
+      return;
+    }
+    const state = this.session.state;
+    const from = state.piles.find((p) => p.id === fromPileId);
+    if (!from) return;
+    const reason = explainIllegal(state, fromPileId, toPileId, from.cards.length - index);
+    if (reason) this.showToast(this.tr.t(`illegal.${reason}`));
+  }
+
+  /** Repetición rápida de la partida ganada, desde el reparto. */
+  private playReplay(): void {
+    const log = this.session.snapshot();
+    const replay = sessionFor(this.session.variantId, {
+      seed: this.session.seed,
+      options: this.session.options,
+      autoFoundation: false,
+      replay: { moves: log.moves, cursor: 0 },
+    });
+    this.hideVictory();
+    this.stopReplay();
+    this.showToast(this.tr.t('replayRunning'));
+    this.board.render(replay.state, replay.layout, 'deal');
+    const tick = (): void => {
+      const step = replay.redo();
+      const last = step?.states.at(-1);
+      if (!last) {
+        this.stopReplay();
+        return;
+      }
+      this.board.render(last, replay.layout, 'animate');
+      this.replayTimer = window.setTimeout(tick, REPLAY_STEP_MS);
+    };
+    this.replayTimer = window.setTimeout(tick, 800);
+  }
+
+  /** Corta la repetición (o la termina) y vuelve a la mesa ganada con su panel. */
+  private stopReplay(): void {
+    if (this.replayTimer === null) return;
+    window.clearTimeout(this.replayTimer);
+    this.replayTimer = null;
+    this.board.render(this.session.state, this.session.layout, 'instant');
+    if (this.session.state.status === 'won') this.showVictory();
+  }
+
+  /** El desafío en curso, si hay. */
+  private challenge(): Challenge | null {
+    return this.mode.kind === 'challenge' ? (challengeById(this.mode.id) ?? null) : null;
+  }
+
+  /** Revisa las reglas del desafío; avisa la primera vez que se rompe. Devuelve si está roto. */
+  private checkChallenge(quiet = false): boolean {
+    const challenge = this.challenge();
+    if (!challenge) return false;
+    const state = this.session.state;
+    const broken = brokenRule(challenge.rules, {
+      undos: this.undos,
+      hints: this.hints,
+      moves: state.moveCount,
+      timeMs: this.currentElapsed(),
+    });
+    if (broken && !this.challengeBroken) {
+      this.challengeBroken = true;
+      if (!quiet)
+        this.showToast(
+          this.tr.t('challengeBroken', { rule: this.tr.t(`challengeRule.${broken}`) }),
+        );
+    }
+    return this.challengeBroken;
+  }
+
+  /** Cartas en las fundaciones (para el puntaje). */
+  private foundationCards(): number {
+    let n = 0;
+    for (const pile of this.session.state.piles) {
+      if (pile.kind === 'foundation') n += pile.cards.length;
+    }
+    return n;
+  }
+
+  private liveScore(): number {
+    return score({
+      variant: this.session.variantId,
+      won: this.session.state.status === 'won',
+      foundationCards: this.foundationCards(),
+      moves: this.session.state.moveCount,
+      timeMs: this.currentElapsed(),
+      undos: this.undos,
+      hints: this.hints,
+    });
+  }
+
+  /** Juega un tramo del camino del bosque (su semilla curada, ya verificada). */
+  private startPathLevel(level: number): void {
+    const spec = FOREST_PATH[level];
+    if (!spec || spec.seed === '' || !isLevelOpen(this.pathProgress, level)) return;
+    this.newGame(spec.variant, spec.options, spec.seed, true, { kind: 'path', level });
+  }
+
+  /** Empieza un intento de un desafío (siempre con una mano verificada, si el solver la encuentra). */
+  private startChallenge(id: string): void {
+    const challenge = challengeById(id);
+    if (!challenge) return;
+    this.startRandomGame(challenge.variant, challenge.options, { kind: 'challenge', id }, true);
+  }
+
+  /** "Nueva": otra mano al azar del mismo juego, con las opciones normales del jugador. */
+  private newRandomGame(): void {
+    if (this.mode.kind === 'challenge') {
+      this.startChallenge(this.mode.id); // otro intento del mismo desafío
+      return;
+    }
+    if (this.mode.kind === 'path') {
+      // Tramo ganado: el siguiente; si no, la misma mano otra vez.
+      const won = this.session.state.status === 'won';
+      const next = won ? this.mode.level + 1 : this.mode.level;
+      if (next < FOREST_PATH.length) {
+        this.startPathLevel(next);
+        return;
+      }
+    }
+    const id = this.session.variantId;
+    const options =
+      this.mode.kind === 'normal' ? this.session.options : this.settings.optionsByVariant[id];
+    this.startRandomGame(id, options);
+  }
+
+  /** La mano del día de un juego (con las opciones por defecto, iguales para todos). */
+  private startDaily(key: string): void {
+    const day = localDay(new Date());
+    const moon = specialMoonDay(day);
+    if (key === MOON_HAND_KEY && moon) {
+      // Luna llena o nueva: la mano especial, con sus propias opciones.
+      const hand = MOON_HANDS[moon];
+      const seed = dailySeed(day, MOON_HAND_KEY);
+      this.newGame(hand.variant, hand.options, seed, false, { kind: 'daily', day, moon });
+      return;
+    }
+    this.newGame(key, undefined, dailySeed(day, key), false, { kind: 'daily', day });
+  }
+
+  /** Nombre de una mano del día: el juego, o la mano especial de la luna. */
+  private dailyHandName(key: string, day: string): string {
+    if (key !== MOON_HAND_KEY) return variantName(this.tr, key);
+    return this.tr.t(specialMoonDay(day) === 'new' ? 'moonHandNew' : 'moonHandFull');
+  }
+
+  /** Hemisferio elegido, o deducido del huso horario del dispositivo. */
+  private hemisphere(): Hemisphere {
+    if (this.settings.hemisphere !== 'auto') return this.settings.hemisphere;
+    return hemisphereFromTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }
+
+  /** Luna del día en la barra y matiz de la estación en la mesa (se recalcula al volver). */
+  private refreshAmbience(): void {
+    const on = this.settings.ambience;
+    const day = localDay(new Date());
+    const hemisphere = this.hemisphere();
+    const event = solarEventOn(day);
+    this.root.dataset['season'] = on ? seasonOf(day, hemisphere) : '';
+    this.seasonLayer.classList.toggle('is-event', on && event !== null);
+    this.statusSky.hidden = !on;
+    if (!on) return;
+    const phase = moonPhaseForDay(day);
+    const labels = [moonName(this.tr, phase.name)];
+    const icons: Element[] = [moonIcon(phase.fraction, 'moon-icon status__moon')];
+    if (event) {
+      const kind = solarEventKind(event, hemisphere);
+      labels.push(this.tr.t(`solar.${kind}`));
+      icons.push(el('span', 'status__solar', kind.endsWith('solstice') ? '☉' : '◐'));
+    }
+    this.statusSky.replaceChildren(...icons);
+    this.statusSky.setAttribute('aria-label', labels.join(' · '));
+    this.statusSky.title = labels.join(' · ');
+  }
+
+  /** Comparte (o copia) el resultado de una mano del día ganada. Sin datos personales. */
+  private async shareDaily(
+    variantId: string,
+    day: string,
+  ): Promise<'shared' | 'copied' | 'failed'> {
+    const result = this.dailyLog[day]?.[variantId];
+    const name = this.dailyHandName(variantId, day);
+    if (!result?.won) return 'failed';
+    const tr = this.tr;
+    const [, m = '', d = ''] = day.split('-');
+    const text = tr.t('dailyShareText', {
+      app: tr.t('appTitle'),
+      date: `${d}/${m}`,
+      variant: name,
+      moves: tr.plural('moves', result.moves),
+      time: formatDuration(result.timeMs),
+    });
+    // Los tipos del DOM dan `share` y `clipboard` por seguros; algunos navegadores no los tienen.
+    const nav: Partial<Pick<Navigator, 'share' | 'clipboard'>> = navigator;
+    try {
+      if (nav.share) {
+        await nav.share({ text });
+        return 'shared';
+      }
+      if (!nav.clipboard) return 'failed';
+      await nav.clipboard.writeText(text);
+      return 'copied';
+    } catch {
+      return 'failed';
     }
   }
 
@@ -600,9 +1185,14 @@ export class App {
    * Mano nueva al azar. Con "solo manos ganables" se le pide al solver (en el worker) una
    * semilla verificada; mientras busca, la mesa actual sigue visible y jugable.
    */
-  private startRandomGame(variantId: string, options: unknown): void {
-    if (!this.settings.winnableOnly) {
-      this.newGame(variantId, options, randomSeed());
+  private startRandomGame(
+    variantId: string,
+    options: unknown,
+    mode: GameMode = NORMAL_MODE,
+    verify = this.settings.winnableOnly,
+  ): void {
+    if (!verify) {
+      this.newGame(variantId, options, randomSeed(), false, mode);
       return;
     }
     const token = ++this.searchToken;
@@ -612,19 +1202,51 @@ export class App {
       if (token !== this.searchToken) return; // otra partida empezó mientras tanto
       this.searching = false;
       // Sin worker o sin resultado: mano aleatoria, marcada como no verificada.
-      this.newGame(variantId, options, found?.seed ?? randomSeed(), found?.verified ?? false);
+      this.newGame(variantId, options, found?.seed ?? randomSeed(), found?.verified ?? false, mode);
     });
   }
 
-  newGame(variantId: string, options: unknown, seed: string, verified = false): void {
+  /**
+   * Preferencias visuales del jugador que también valen en manos con opciones fijas (camino,
+   * mano del día, desafíos): el palo de Spider de un palo. No cambia la dificultad de la mano.
+   */
+  private withPreferences(variantId: string, options: unknown): unknown {
+    if (variantId !== 'spider' || !isPlainRecord(options)) return options;
+    const mine = this.settings.optionsByVariant['spider'];
+    if (!isPlainRecord(mine)) return options;
+    const out: Record<string, unknown> = { ...options };
+    for (const key of ['oneSuit', 'redSuit', 'blackSuit']) {
+      if (out[key] === undefined && mine[key] !== undefined) out[key] = mine[key];
+    }
+    return out;
+  }
+
+  newGame(
+    variantId: string,
+    options: unknown,
+    seed: string,
+    verified = false,
+    mode: GameMode = NORMAL_MODE,
+  ): void {
+    options = this.withPreferences(variantId, options);
     this.searchToken++;
     this.searching = false;
     this.flushPending();
     this.hideVictory();
     // Abandonar una partida empezada y sin ganar corta la racha (en la tabla de esa partida).
     this.creditPlayTime();
-    if (this.counted && !this.recordedWin) this.updateStats(recordLoss);
-    this.verified = verified;
+    let abandonedUnlocks: readonly string[] = [];
+    if (this.counted && !this.recordedWin) {
+      this.updateStats(recordLoss);
+      abandonedUnlocks = this.finishGame(false);
+    }
+    // Las manos de desafíos y del camino vienen verificadas, pero cuentan como partidas normales
+    // (no de práctica): tienen su propia marca en la barra.
+    this.verified = verified && mode.kind === 'normal';
+    this.undos = 0;
+    this.hints = 0;
+    this.challengeBroken = false;
+    this.recentUnlocks = [];
     this.counted = false;
     this.recordedWin = false;
     this.elapsedMs = 0;
@@ -632,16 +1254,22 @@ export class App {
     this.runningSince = null;
     const autoFoundation = this.session.autoFoundation;
     this.session = sessionFor(variantId, { seed, options, autoFoundation });
+    this.mode = mode;
     this.board.highlight([]);
-    this.saveSettings({
-      variant: this.session.variantId,
-      optionsByVariant: {
-        ...this.settings.optionsByVariant,
-        [this.session.variantId]: this.session.options,
-      },
-    });
+    // Las manos del día, desafíos y tramos del camino traen sus propias opciones: no cambian
+    // las que eligió el jugador para sus partidas normales.
+    if (mode.kind === 'normal') {
+      this.saveSettings({
+        variant: this.session.variantId,
+        optionsByVariant: {
+          ...this.settings.optionsByVariant,
+          [this.session.variantId]: this.session.options,
+        },
+      });
+    }
     this.board.render(this.session.state, this.session.layout, 'deal');
     this.updateStatus();
+    this.announceUnlocks(abandonedUnlocks);
     // Primera partida de práctica de cada juego: las reglas y consejos se abren solos.
     if (verified && !this.settings.helpSeen.includes(variantId)) {
       this.saveSettings({ helpSeen: [...this.settings.helpSeen, variantId] });
@@ -737,11 +1365,30 @@ export class App {
       tr.t('victoryStreak', { n: String(stats.streak) }),
       tr.t('victoryWins', { won: String(stats.won), played: String(stats.played) }),
     ].join(' · ');
+    const result = this.lastResult;
+    const resultLine = result
+      ? el(
+          'p',
+          'victory__result',
+          [
+            tr.t('scoreLine', { n: String(result.score) }),
+            result.record ? tr.t('newRecord') : '',
+            result.challenge ? tr.t('challengePassed') : '',
+            result.path ? tr.t('pathLevelPassed') : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        )
+      : null;
+    const unlocks =
+      this.recentUnlocks.length > 0
+        ? el('p', 'victory__unlocks', this.unlockMessage(this.recentUnlocks))
+        : null;
     const actions = el('div', 'victory__actions');
     const again = el('button', 'button button--primary', tr.t('startNew'));
     again.type = 'button';
     again.addEventListener('click', () => {
-      this.startRandomGame(this.session.variantId, this.session.options);
+      this.newRandomGame();
     });
     const look = el('button', 'button', tr.t('viewTable'));
     look.type = 'button';
@@ -749,10 +1396,31 @@ export class App {
       this.hideVictory();
       this.board.render(this.session.state, this.session.layout, 'instant');
     });
-    actions.append(again, look);
+    const replayButton = el('button', 'button', tr.t('replay'));
+    replayButton.type = 'button';
+    replayButton.addEventListener('click', () => {
+      this.playReplay();
+    });
+    actions.append(again, look, replayButton);
+    const mode = this.mode;
+    if (mode.kind === 'daily') {
+      const share = el('button', 'button', tr.t('dailyShare'));
+      share.type = 'button';
+      share.addEventListener('click', () => {
+        void this.shareDaily(mode.moon ? MOON_HAND_KEY : this.session.variantId, mode.day).then(
+          (how) => {
+            if (how === 'copied') share.textContent = tr.t('dailyShared');
+          },
+        );
+      });
+      actions.appendChild(share);
+    }
     const panel = el('div', 'victory__panel');
     panel.setAttribute('role', 'status');
-    panel.append(title, body, details, actions);
+    panel.append(title, body, details);
+    if (resultLine) panel.appendChild(resultLine);
+    if (unlocks) panel.appendChild(unlocks);
+    panel.appendChild(actions);
     this.victory.replaceChildren(panel);
     this.victory.classList.add('is-open');
     again.focus();
@@ -815,11 +1483,28 @@ export class App {
     header.append(title, close);
     content.appendChild(header);
 
+    // Opciones agrupadas en secciones plegables: solo "Nueva partida" arranca abierta.
+    const section = (titleKey: MessageKey, summaryKey: MessageKey, open = false): HTMLElement => {
+      const details = el('details', 'sheet__section');
+      details.open = open;
+      const summary = el('summary', 'sheet__section-title');
+      summary.append(
+        el('span', 'sheet__section-name', tr.t(titleKey)),
+        el('span', 'sheet__section-hint', tr.t(summaryKey)),
+      );
+      const body = el('div', 'sheet__section-body');
+      details.append(summary, body);
+      content.appendChild(details);
+      return body;
+    };
+    let target = section('sectionNewGame', 'sectionNewGameHint', true);
+
     // Juego y opciones de la variante (se aplican al empezar una partida nueva).
     const fieldsHost = el('div', 'sheet__fields');
     const renderFields = (): void => {
       fieldsHost.replaceChildren();
       for (const field of optionFields(draftVariant)) {
+        if (field.visible && !field.visible(draftOptions)) continue;
         const current = draftOptions[field.key];
         fieldsHost.appendChild(
           this.segmented(
@@ -832,12 +1517,14 @@ export class App {
               : '',
             (value) => {
               draftOptions[field.key] = value;
+              // Cambiar la cantidad de palos muestra u oculta el selector de palo.
+              if (field.key === 'suits') renderFields();
             },
           ),
         );
       }
     };
-    content.appendChild(
+    target.appendChild(
       this.segmented(
         tr.t('game'),
         variantRegistry.ids.map((id) => ({
@@ -860,14 +1547,14 @@ export class App {
       ),
     );
     renderFields();
-    content.appendChild(fieldsHost);
+    target.appendChild(fieldsHost);
     const start = el('button', 'button button--primary', tr.t('startNew'));
     start.type = 'button';
     start.addEventListener('click', () => {
       this.sheet.close();
       this.startRandomGame(draftVariant, draftOptions);
     });
-    content.appendChild(start);
+    target.appendChild(start);
 
     const winnable = this.segmented(
       tr.t('winnableOnly'),
@@ -887,9 +1574,11 @@ export class App {
       this.openHelp(draftVariant);
     });
     winnable.appendChild(howTo);
-    content.appendChild(winnable);
+    target.appendChild(winnable);
 
-    content.appendChild(
+    target = section('sectionPlay', 'sectionPlayHint');
+
+    target.appendChild(
       this.segmented(
         tr.t('autoFoundation'),
         [
@@ -904,7 +1593,8 @@ export class App {
       ),
     );
     const toggle = (key: MessageKey, current: boolean, apply: (on: boolean) => void): void => {
-      content.appendChild(
+      // Se agrega a la sección vigente al momento de llamarla.
+      target.appendChild(
         this.segmented(
           tr.t(key),
           [
@@ -922,16 +1612,76 @@ export class App {
       this.saveSettings({ showTimer: on });
       this.updateTimer();
     });
+    toggle('showScore', this.settings.showScore, (on) => {
+      this.saveSettings({ showScore: on });
+      this.updateStatus();
+    });
+
+    target = section('sectionView', 'sectionViewHint');
+    target.appendChild(
+      this.segmented(
+        tr.t('animationSpeed'),
+        [
+          { value: 'normal', label: tr.t('speedNormal') },
+          { value: 'fast', label: tr.t('speedFast') },
+        ],
+        this.settings.animationSpeed,
+        (value) => {
+          this.saveSettings({ animationSpeed: value === 'fast' ? 'fast' : 'normal' });
+          this.applyCosmetics();
+        },
+      ),
+    );
     toggle('largeIndices', this.settings.largeIndices, (on) => {
       this.saveSettings({ largeIndices: on });
       this.board.setLargeIndices(on);
       this.board.render(this.session.state, this.session.layout, 'instant');
     });
+    target.appendChild(
+      collectionField(
+        tr,
+        this.progress.unlocked,
+        { back: this.settings.back, table: this.settings.table, orla: this.settings.orla },
+        (kind, id) => {
+          this.saveSettings({ [kind]: id });
+          this.applyCosmetics();
+          this.board.render(this.session.state, this.session.layout, 'instant');
+        },
+      ),
+    );
+    toggle('ambience', this.settings.ambience, (on) => {
+      this.saveSettings({ ambience: on });
+      this.refreshAmbience();
+    });
+    const hemisphere = this.segmented(
+      tr.t('hemisphere'),
+      [
+        { value: 'auto', label: tr.t('hemisphereAuto') },
+        { value: 'north', label: tr.t('hemisphereNorth') },
+        { value: 'south', label: tr.t('hemisphereSouth') },
+      ],
+      this.settings.hemisphere,
+      (value) => {
+        const next = value === 'north' || value === 'south' ? value : 'auto';
+        this.saveSettings({ hemisphere: next });
+        this.refreshAmbience();
+      },
+    );
+    hemisphere.appendChild(el('p', 'field__hint', tr.t('hemisphereHelp')));
+    target.appendChild(hemisphere);
+
+    target = section('sectionSound', 'sectionSoundHint');
     toggle('sound', this.settings.sound, (on) => {
       this.saveSettings({ sound: on });
       this.sounds.setEnabled(on);
       if (on) this.sounds.place(); // muestra (y desbloquea el audio en iOS con este toque)
     });
+    toggle('ambientSound', this.settings.ambientSound, (on) => {
+      this.saveSettings({ ambientSound: on });
+      this.ambient.setEnabled(on); // este toque desbloquea el audio en iOS
+    });
+
+    target = section('sectionHand', 'sectionHandHint');
 
     // Semilla: visible, copiable e ingresable para rejugar una mano.
     const seedField = el('div', 'field');
@@ -990,7 +1740,9 @@ export class App {
       input.removeAttribute('aria-invalid');
     });
     seedField.append(form, seedError, el('p', 'field__hint', tr.t('seedHelp')));
-    content.appendChild(seedField);
+    target.appendChild(seedField);
+
+    target = section('sectionGeneral', 'sectionGeneralHint');
 
     // La ayuda del teclado solo tiene sentido con teclado y mouse (no en el iPhone).
     if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
@@ -999,10 +1751,10 @@ export class App {
         el('div', 'field__label', tr.t('keyboard')),
         el('p', 'field__hint', tr.t('keyboardHelp')),
       );
-      content.appendChild(keys);
+      target.appendChild(keys);
     }
 
-    content.appendChild(
+    target.appendChild(
       this.segmented(
         tr.t('language'),
         LOCALES.map((l) => ({ value: l, label: l === 'es' ? 'Español' : 'Русский' })),
@@ -1022,7 +1774,8 @@ export class App {
       this.sheet.close();
       this.openCover();
     });
-    content.append(home, this.versionLine());
+    target.appendChild(home);
+    content.appendChild(this.versionLine());
 
     this.sheet.replaceChildren(content);
     if (!this.sheet.open) this.sheet.showModal();

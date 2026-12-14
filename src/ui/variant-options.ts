@@ -15,6 +15,8 @@ export interface OptionField {
   readonly key: string;
   label(tr: Translator): string;
   readonly choices: readonly OptionChoice[];
+  /** Si el campo aplica con estas opciones (p. ej. el palo, solo con 1 o 2 palos). */
+  visible?(options: Readonly<Record<string, unknown>>): boolean;
 }
 
 const KLONDIKE_FIELDS: readonly OptionField[] = [
@@ -56,11 +58,60 @@ const SPIDER_FIELDS: readonly OptionField[] = [
     })),
   },
   {
+    key: 'oneSuit',
+    label: (tr) => tr.t('oneSuit'),
+    visible: (options) => options['suits'] === 1,
+    choices: (['spades', 'hearts', 'diamonds', 'clubs'] as const).map((suit) => ({
+      value: suit,
+      label: (tr: Translator) => tr.t(`suitName.${suit}`),
+    })),
+  },
+  {
+    key: 'blackSuit',
+    label: (tr) => tr.t('blackSuit'),
+    visible: (options) => options['suits'] === 2,
+    choices: (['spades', 'clubs'] as const).map((suit) => ({
+      value: suit,
+      label: (tr: Translator) => tr.t(`suitName.${suit}`),
+    })),
+  },
+  {
+    key: 'redSuit',
+    label: (tr) => tr.t('redSuit'),
+    visible: (options) => options['suits'] === 2,
+    choices: (['hearts', 'diamonds'] as const).map((suit) => ({
+      value: suit,
+      label: (tr: Translator) => tr.t(`suitName.${suit}`),
+    })),
+  },
+  {
     key: 'allowDealWithEmpty',
     label: (tr) => tr.t('allowDealWithEmpty'),
     choices: [
       { value: false, label: (tr) => tr.t('off') },
       { value: true, label: (tr) => tr.t('on') },
+    ],
+  },
+];
+
+const YUKON_FIELDS: readonly OptionField[] = [
+  {
+    key: 'building',
+    label: (tr) => tr.t('building'),
+    choices: [
+      { value: 'alternate', label: (tr) => tr.t('buildingAlternate') },
+      { value: 'suit', label: (tr) => tr.t('buildingSuit') },
+    ],
+  },
+];
+
+const SCORPION_FIELDS: readonly OptionField[] = [
+  {
+    key: 'emptyColumn',
+    label: (tr) => tr.t('emptyColumn'),
+    choices: [
+      { value: 'king', label: (tr) => tr.t('emptyColumnKing') },
+      { value: 'any', label: (tr) => tr.t('emptyColumnAny') },
     ],
   },
 ];
@@ -73,6 +124,10 @@ export function optionFields(variantId: string): readonly OptionField[] {
       return FREECELL_FIELDS;
     case 'spider':
       return SPIDER_FIELDS;
+    case 'yukon':
+      return YUKON_FIELDS;
+    case 'scorpion':
+      return SCORPION_FIELDS;
     default:
       return [];
   }

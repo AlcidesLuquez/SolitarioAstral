@@ -1,10 +1,24 @@
 /**
  * Portada al abrir la app: título bilingüe, continuar la partida guardada, empezar una nueva
- * (eligiendo el juego), ir a Opciones o ver las estadísticas guardadas en el dispositivo.
+ * (eligiendo el juego), ir a Opciones, ver las estadísticas guardadas en el dispositivo o el
+ * cielo de logros (constelaciones).
  * Todo el DOM se arma con `createElement` y `textContent` (nada de HTML interpolado).
  */
 import { formatDuration, splitPlayTime, summarizeStats, type StatsTable } from '../pwa/stats';
+import { ACHIEVEMENTS, constellationProgress, type ConstellationId } from '../pwa/achievements';
 import type { Translator } from './i18n';
+import type { AchievementText } from './i18n/achievements';
+import { constellationSvg, skyBackdrop } from './sky';
+import { currentStreak, MOON_HAND_KEY, type DailyLog } from '../pwa/daily';
+import { specialMoonDay } from '../pwa/moon';
+import { dailyView } from './daily-view';
+import { challengesView } from './challenges-view';
+import type { Records } from '../pwa/records';
+import { pathView } from './path-view';
+import type { PathProgress } from '../pwa/forest-path';
+import { journalView } from './journal-view';
+import type { GameRecord } from '../pwa/progress';
+import type { WeeklyLog } from '../pwa/weekly';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -18,12 +32,29 @@ export interface CoverModel {
   readonly currentVariant: string;
   readonly stats: StatsTable;
   readonly variantName: (id: string) => string;
+  /** Logro → día en que se consiguió. */
+  readonly unlocked: Readonly<Record<string, string>>;
+  readonly achievementText: (id: string) => AchievementText;
+  readonly constellationName: (id: ConstellationId) => string;
+  /** `AAAA-MM-DD` → fecha legible en el idioma actual. */
+  readonly formatDay: (day: string) => string;
+  /** Manos del día: hoy (`AAAA-MM-DD`, local) y lo jugado. */
+  readonly daily: { readonly today: string; readonly log: DailyLog };
+  readonly records: Records;
+  readonly path: PathProgress;
+  readonly journal: readonly GameRecord[];
+  readonly weekly: WeeklyLog;
 }
 
 export interface CoverActions {
   readonly continueGame: () => void;
   readonly newGame: (variantId: string) => void;
   readonly openOptions: () => void;
+  readonly playDaily: (variantId: string) => void;
+  readonly playChallenge: (id: string) => void;
+  readonly playPath: (level: number) => void;
+  readonly replayRecord: (record: GameRecord) => void;
+  readonly shareDaily: (variantId: string, day: string) => Promise<'shared' | 'copied' | 'failed'>;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -93,7 +124,16 @@ function title(model: CoverModel): HTMLElement {
   return header;
 }
 
-function menuView(model: CoverModel, actions: CoverActions, showStats: () => void): HTMLElement {
+interface CoverViews {
+  readonly stats: () => void;
+  readonly achievements: () => void;
+  readonly daily: () => void;
+  readonly challenges: () => void;
+  readonly path: () => void;
+  readonly journal: () => void;
+}
+
+function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): HTMLElement {
   const { tr } = model;
   const menu = el('div', 'cover__menu');
   if (model.resume) {
@@ -109,6 +149,15 @@ function menuView(model: CoverModel, actions: CoverActions, showStats: () => voi
     );
     menu.appendChild(cont);
   }
+  const streak = currentStreak(model.daily.log, model.daily.today);
+  const daily = button('button cover__daily', '', views.daily);
+  daily.append(
+    el('span', 'cover__daily-label', `☾ ${tr.t('dailyTitle')}`),
+    el('span', 'cover__daily-detail', tr.t('dailyCoverDetail', { n: tr.plural('days', streak) })),
+  );
+  // Secciones: jugar, retos y progreso; las opciones al final.
+  menu.appendChild(el('h3', 'cover__group-title', tr.t('coverPlay')));
+  menu.appendChild(daily);
   const group = el('div', 'cover__new');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-labelledby', 'cover-new-label');
@@ -124,12 +173,36 @@ function menuView(model: CoverModel, actions: CoverActions, showStats: () => voi
     );
   }
   group.append(label, games);
-  const more = el('div', 'cover__more');
-  more.append(
-    button('button', tr.t('menu'), actions.openOptions),
-    button('button', tr.t('stats'), showStats),
+  const got = ACHIEVEMENTS.filter((a) => a.id in model.unlocked).length;
+  const sky = button('button cover__sky-button', '', views.achievements);
+  sky.append(
+    el('span', '', tr.t('coverAchievements')),
+    el(
+      'span',
+      'cover__sky-count',
+      tr.t('achievementsCount', { got: String(got), total: String(ACHIEVEMENTS.length) }),
+    ),
   );
-  menu.append(group, more);
+  const adventures = el('div', 'cover__more cover__more--two');
+  adventures.append(
+    button('button', tr.t('pathTitle'), views.path),
+    button('button', tr.t('challengesTitle'), views.challenges),
+  );
+  const progress = el('div', 'cover__more');
+  progress.append(
+    sky,
+    button('button', tr.t('stats'), views.stats),
+    button('button', tr.t('journalTitle'), views.journal),
+  );
+  const options = button('button cover__options', tr.t('menu'), actions.openOptions);
+  menu.append(
+    group,
+    el('h3', 'cover__group-title', tr.t('coverAdventures')),
+    adventures,
+    el('h3', 'cover__group-title', tr.t('coverProgress')),
+    progress,
+    options,
+  );
   return menu;
 }
 
@@ -193,23 +266,205 @@ function statsView(model: CoverModel, back: () => void): HTMLElement {
   return view;
 }
 
+/** Cielo de logros: una tarjeta por constelación; tocar una estrella cuenta qué es. */
+function achievementsView(model: CoverModel, back: () => void): HTMLElement {
+  const { tr } = model;
+  const view = el('section', 'cover__achievements');
+  view.setAttribute('aria-labelledby', 'cover-achievements-title');
+  const heading = el('h2', 'cover__stats-title', tr.t('coverAchievements'));
+  heading.id = 'cover-achievements-title';
+  const got = ACHIEVEMENTS.filter((a) => a.id in model.unlocked).length;
+  view.append(
+    heading,
+    el(
+      'p',
+      'cover__sky-total',
+      tr.t('achievementsCount', { got: String(got), total: String(ACHIEVEMENTS.length) }),
+    ),
+  );
+  const secretOf = new Map(ACHIEVEMENTS.map((a) => [a.id, a.secret]));
+  const grid = el('div', 'cover__sky-grid');
+  for (const progress of constellationProgress(model.unlocked)) {
+    const card = el('div', progress.complete ? 'cover__sky-card is-complete' : 'cover__sky-card');
+    const head = el('h3', 'cover__sky-name', model.constellationName(progress.id));
+    head.appendChild(
+      el(
+        'span',
+        'cover__sky-progress',
+        `${String(progress.got)}/${String(progress.achievements.length)}`,
+      ),
+    );
+    const detail = el('p', 'cover__sky-detail', tr.t('achievementTapHint'));
+    detail.setAttribute('aria-live', 'polite');
+    const hidden = (id: string): boolean => secretOf.get(id) === true && !(id in model.unlocked);
+    const svg = constellationSvg(progress, model.unlocked, {
+      label: (id, lit) =>
+        hidden(id)
+          ? tr.t('achievementSecretName')
+          : `${model.achievementText(id).name}: ${lit ? tr.t('achievementGot') : tr.t('achievementPending')}`,
+      onSelect: (id) => {
+        const day = model.unlocked[id];
+        const text = model.achievementText(id);
+        const name = el(
+          'strong',
+          'cover__sky-detail-name',
+          hidden(id) ? tr.t('achievementSecretName') : text.name,
+        );
+        const desc = hidden(id) ? tr.t('achievementSecretDesc') : text.desc;
+        const when =
+          day === undefined
+            ? tr.t('achievementPending')
+            : tr.t('achievementUnlockedOn', { date: model.formatDay(day) });
+        detail.replaceChildren(
+          name,
+          document.createTextNode(` ${desc} `),
+          el('span', 'cover__sky-when', when),
+        );
+        for (const star of svg.querySelectorAll('.sky__star')) {
+          star.classList.toggle('is-selected', star.getAttribute('data-achievement') === id);
+        }
+      },
+    });
+    card.append(head, svg, detail);
+    grid.appendChild(card);
+  }
+  view.append(grid, button('button cover__back', tr.t('coverBack'), back));
+  return view;
+}
+
 /** Llena el diálogo de la portada; la vista de estadísticas reemplaza al menú y vuelve. */
 export function renderCover(
   dialog: HTMLDialogElement,
   model: CoverModel,
   actions: CoverActions,
 ): void {
+  // El mismo cielo vivo que la mesa, detrás de la portada.
+  const sky = (): HTMLElement => skyBackdrop(constellationProgress(model.unlocked), model.unlocked);
   const showMenu = (): void => {
     const body = el('div', 'cover__body');
-    body.append(title(model), menuView(model, actions, showStats));
-    dialog.replaceChildren(body);
+    body.append(
+      title(model),
+      menuView(model, actions, {
+        stats: showStats,
+        achievements: showAchievements,
+        daily: showDaily,
+        challenges: showChallenges,
+        path: showPath,
+        journal: showJournal,
+      }),
+    );
+    dialog.replaceChildren(sky(), body);
     dialog.querySelector<HTMLButtonElement>('.button--primary')?.focus();
   };
   const showStats = (): void => {
     const body = el('div', 'cover__body');
     body.append(statsView(model, showMenu));
-    dialog.replaceChildren(body);
+    dialog.replaceChildren(sky(), body);
     dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  const showAchievements = (): void => {
+    const body = el('div', 'cover__body cover__body--wide');
+    body.append(achievementsView(model, showMenu));
+    dialog.replaceChildren(sky(), body);
+    dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  const showPath = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(
+      pathView(
+        {
+          tr: model.tr,
+          progress: model.path,
+          variantName: model.variantName,
+          formatDuration,
+        },
+        { play: actions.playPath, back: showMenu },
+      ),
+    );
+    dialog.replaceChildren(sky(), body);
+    const next = dialog.querySelector<SVGGElement>('.path-map__node.is-open');
+    if (next) next.focus({ preventScroll: true });
+    else dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  const showJournal = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(
+      journalView(
+        {
+          tr: model.tr,
+          journal: model.journal,
+          weekly: model.weekly,
+          today: model.daily.today,
+          variantName: model.variantName,
+          formatDuration,
+          formatDay: model.formatDay,
+        },
+        { replay: actions.replayRecord, back: showMenu },
+      ),
+    );
+    dialog.replaceChildren(sky(), body);
+    dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  const showChallenges = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(
+      challengesView(
+        {
+          tr: model.tr,
+          records: model.records,
+          variants: model.variants,
+          variantName: model.variantName,
+          formatDuration,
+        },
+        { play: actions.playChallenge, back: showMenu },
+      ),
+    );
+    dialog.replaceChildren(sky(), body);
+    dialog.querySelector<HTMLButtonElement>('.challenges .button--primary, .cover__back')?.focus({
+      preventScroll: true,
+    });
+    dialog.scrollTop = 0;
+  };
+  const showDaily = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(
+      dailyView(
+        {
+          tr: model.tr,
+          today: model.daily.today,
+          log: model.daily.log,
+          hands: specialMoonDay(model.daily.today)
+            ? [...model.variants, MOON_HAND_KEY]
+            : model.variants,
+          handName: (id) =>
+            id === MOON_HAND_KEY
+              ? model.tr.t(
+                  specialMoonDay(model.daily.today) === 'new' ? 'moonHandNew' : 'moonHandFull',
+                )
+              : model.variantName(id),
+        },
+        {
+          play: actions.playDaily,
+          share: (variantId) => {
+            void actions.shareDaily(variantId, model.daily.today).then((how) => {
+              if (how !== 'copied') return;
+              for (const b of dialog.querySelectorAll<HTMLButtonElement>('.daily__share')) {
+                b.textContent = model.tr.t('dailyShared');
+              }
+            });
+          },
+          back: showMenu,
+        },
+      ),
+    );
+    dialog.replaceChildren(sky(), body);
+    dialog.querySelector<HTMLButtonElement>('.daily .button--primary, .cover__back')?.focus({
+      preventScroll: true,
+    });
     dialog.scrollTop = 0;
   };
   showMenu();

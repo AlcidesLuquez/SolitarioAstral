@@ -1,3 +1,4 @@
+import { parseGameMode, type GameMode } from './game-mode';
 import { isRecord } from './storage';
 
 /** Partida en curso guardada: se reconstruye repartiendo con la semilla y reaplicando moves. */
@@ -17,6 +18,15 @@ export interface SavedGame {
   readonly recordedWin: boolean;
   /** La mano se verificó como ganable antes de repartirla. */
   readonly verified: boolean;
+  /** Veces que se deshizo y pistas pedidas (para los logros). */
+  readonly undos: number;
+  readonly hints: number;
+  /** Normal, mano del día, desafío o camino del bosque. */
+  readonly mode: GameMode;
+}
+
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
 }
 
 /** Valida la forma de un guardado leído de almacenamiento; null si no sirve. */
@@ -33,6 +43,9 @@ export function parseSavedGame(value: unknown): SavedGame | null {
     counted,
     recordedWin,
     verified,
+    undos,
+    hints,
+    mode,
   } = value;
   if (typeof variant !== 'string' || typeof seed !== 'string') return null;
   if (!Array.isArray(moves) || typeof cursor !== 'number') return null;
@@ -55,5 +68,8 @@ export function parseSavedGame(value: unknown): SavedGame | null {
     counted: counted === true,
     recordedWin: recordedWin === true,
     verified: verified === true,
+    undos: count(undos),
+    hints: count(hints),
+    mode: parseGameMode(mode),
   };
 }

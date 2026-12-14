@@ -6,6 +6,8 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  /* Sin zoom por doble toque en ningún lado (iOS: dos toques rápidos sobre una carta). */
+  touch-action: manipulation;
 }
 body {
   font-family: var(--font-ui);
@@ -616,6 +618,11 @@ body {
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
+.victory__unlocks {
+  margin: 0 0 var(--space-3);
+  color: var(--accent-gold-bright);
+  font-size: 0.9rem;
+}
 .victory__actions {
   display: flex;
   gap: var(--space-2);
@@ -822,4 +829,836 @@ body {
   .cover[open] {
     animation: none;
   }
+}
+
+/* ---------- Cielo de logros (constelaciones) ---------- */
+.cover__more {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cover__sky-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+.cover__sky-count {
+  color: var(--accent-gold-bright);
+  font-size: 0.75rem;
+}
+.cover__body--wide {
+  width: min(720px, 100%);
+}
+.cover__achievements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.cover__sky-total {
+  margin: 0;
+  text-align: center;
+  color: var(--text-on-table-muted);
+}
+.cover__sky-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+.cover__sky-card {
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--night-deep) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 30%, transparent);
+  text-align: start;
+}
+.cover__sky-card.is-complete {
+  border-color: var(--accent-gold-bright);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-gold-bright) 35%, transparent);
+}
+.cover__sky-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.3rem;
+  color: var(--night-star);
+}
+.cover__sky-card.is-complete .cover__sky-name {
+  color: var(--accent-gold-bright);
+}
+.cover__sky-progress {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-on-table-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cover__sky-detail {
+  min-height: 2.6em;
+  margin: var(--space-1) 0 0;
+  color: var(--text-on-table);
+  font-size: 0.85rem;
+}
+.cover__sky-detail-name {
+  color: var(--accent-gold-bright);
+}
+.cover__sky-when {
+  color: var(--text-on-table-muted);
+}
+.sky {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.sky__line {
+  stroke: var(--table-line);
+  stroke-opacity: 0.35;
+  stroke-width: 0.5;
+  stroke-dasharray: 1 1.6;
+}
+.sky__line.is-lit {
+  stroke: var(--night-star);
+  stroke-opacity: 0.75;
+  stroke-width: 0.7;
+  stroke-dasharray: none;
+}
+.sky__hit {
+  fill: transparent;
+}
+.sky__shape {
+  fill: var(--table-star);
+  opacity: 0.3;
+  transform: scale(0.7);
+  transition: transform var(--motion-medium) var(--ease-out);
+}
+.sky__star.is-lit .sky__shape {
+  fill: var(--accent-gold-bright);
+  opacity: 1;
+  transform: scale(1);
+  filter: drop-shadow(0 0 1.6px var(--accent-gold-bright));
+}
+.sky.is-complete .sky__star.is-lit .sky__shape {
+  fill: var(--night-star);
+}
+.sky__star[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+.sky__star.is-selected .sky__shape,
+.sky__star:focus-visible .sky__shape {
+  transform: scale(1.45);
+}
+.sky__star:focus-visible .sky__hit {
+  stroke: var(--accent-gold-bright);
+  stroke-width: 0.5;
+}
+
+/* Celebración: constelación completa sobre la mesa. */
+.constellation-show {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: radial-gradient(
+    ellipse at center,
+    rgb(3 6 16 / 0.9) 0%,
+    rgb(3 6 16 / 0.75) 45%,
+    rgb(3 6 16 / 0.2) 80%
+  );
+  animation: constellation-show 4.2s var(--ease-out) forwards;
+}
+.constellation-show .sky {
+  width: min(70vw, 420px);
+}
+.constellation-show .sky__line.is-lit {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: draw-lines 1.6s var(--ease-out) 0.4s forwards;
+}
+.constellation-show__name {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  color: var(--accent-gold-bright);
+  text-align: center;
+}
+@keyframes constellation-show {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .constellation-show {
+    animation-duration: 3s;
+    animation-timing-function: linear;
+  }
+  .constellation-show .sky__line.is-lit {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .sky__shape {
+    transition: none;
+  }
+}
+
+/* ---------- Fondo vivo: constelaciones de logros en el cielo ---------- */
+.app {
+  position: relative;
+  isolation: isolate;
+}
+.sky-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sky-backdrop__place {
+  position: absolute;
+  width: clamp(130px, 26vw, 280px);
+}
+.sky-backdrop__place svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+/* Apagada: igual que las estrellas del mosaico. */
+.sky-backdrop__star {
+  fill: var(--table-star);
+  opacity: var(--table-star-opacity);
+}
+.sky-backdrop__star.is-lit {
+  fill: var(--night-star);
+  opacity: 0.9;
+  filter: drop-shadow(0 0 1.2px var(--night-star));
+  animation: sky-twinkle 4s ease-in-out infinite;
+}
+.sky-backdrop__line {
+  stroke: var(--night-star);
+  stroke-opacity: 0.22;
+  stroke-width: 0.5;
+}
+.sky-backdrop__place.is-complete .sky-backdrop__line {
+  stroke-opacity: 0.4;
+}
+.sky-backdrop__place.is-complete .sky-backdrop__star.is-lit {
+  fill: var(--accent-gold-bright);
+  filter: drop-shadow(0 0 1.6px var(--accent-gold-bright));
+}
+@keyframes sky-twinkle {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-backdrop__star.is-lit {
+    animation: none;
+  }
+}
+
+/* El Corazón de Diana: completo, se enciende en el rosa del corazón de la portada. */
+.sky[data-constellation='heart'].is-complete .sky__star.is-lit .sky__shape,
+.sky-backdrop__place[data-constellation='heart'].is-complete .sky-backdrop__star.is-lit {
+  fill: var(--heart-on-night);
+  filter: drop-shadow(0 0 1.6px var(--heart-on-night));
+}
+.sky[data-constellation='heart'].is-complete .sky__line.is-lit,
+.sky-backdrop__place[data-constellation='heart'].is-complete .sky-backdrop__line {
+  stroke: var(--heart-on-night);
+}
+.cover__sky-card:has(.sky[data-constellation='heart'].is-complete) {
+  border-color: var(--heart-on-night);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--heart-on-night) 35%, transparent);
+}
+.cover__sky-card:has(.sky[data-constellation='heart'].is-complete) .cover__sky-name {
+  color: var(--heart-on-night);
+}
+
+/* ---------- Mano del día y calendario lunar ---------- */
+.cover__daily {
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.cover__daily-label {
+  font-size: 1.05rem;
+}
+.cover__daily-detail {
+  color: var(--accent-gold-bright);
+  font-size: 0.8rem;
+}
+.moon-icon__dark {
+  fill: var(--night-deep);
+  stroke: color-mix(in srgb, var(--night-star) 30%, transparent);
+  stroke-width: 0.6;
+}
+.moon-icon__lit {
+  fill: var(--night-star);
+}
+.daily {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.daily__moon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.daily__moon-icon {
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--night-star) 40%, transparent));
+}
+.daily__moon-text {
+  display: flex;
+  flex-direction: column;
+  text-align: start;
+}
+.daily__moon-name {
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.4rem;
+  color: var(--night-star);
+}
+.daily__moon-detail,
+.daily__streak {
+  color: var(--text-on-table-muted);
+  font-size: 0.85rem;
+}
+.daily__streak {
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.daily__hands {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.daily__hand {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.daily__hand .button {
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.daily__hand-status {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.daily__share {
+  align-self: center;
+  font-size: 0.8rem;
+}
+.daily__note {
+  margin: 0;
+  text-align: center;
+}
+.calendar {
+  padding: var(--space-3);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--night-deep) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 30%, transparent);
+}
+.calendar__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+.calendar__month {
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.2rem;
+  color: var(--night-star);
+}
+.calendar__nav {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  border: 0;
+  background: none;
+  color: var(--accent-gold-bright);
+  font-size: 1.6rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.calendar__nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.calendar__weekday {
+  text-align: center;
+  color: var(--text-on-table-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+.calendar__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.calendar__moon {
+  width: 18px;
+  height: 18px;
+}
+.calendar__num {
+  font-size: 0.75rem;
+  color: var(--text-on-table);
+  font-variant-numeric: tabular-nums;
+}
+.calendar__day.is-today {
+  border-color: var(--accent-gold-bright);
+}
+.calendar__day.is-future {
+  opacity: 0.4;
+}
+.calendar__day.is-won {
+  background: color-mix(in srgb, var(--accent-gold) 22%, transparent);
+}
+.calendar__day.is-played {
+  background: color-mix(in srgb, var(--night-star) 8%, transparent);
+}
+.calendar__day.is-full-moon .calendar__moon,
+.calendar__day.is-new-moon .calendar__moon {
+  filter: drop-shadow(0 0 3px var(--night-star));
+}
+.calendar__mark {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: var(--accent-gold-bright);
+  font-size: 0.65rem;
+}
+
+/* ---------- Luna y estaciones en la mesa ---------- */
+.season-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: var(--season-tint-opacity);
+  --season-color: transparent;
+  background:
+    radial-gradient(120% 55% at 50% 110%, var(--season-color), transparent 70%),
+    radial-gradient(60% 30% at 0% 100%, var(--season-color), transparent 70%),
+    radial-gradient(60% 30% at 100% 100%, var(--season-color), transparent 70%);
+  transition: opacity var(--motion-slow) ease;
+}
+.app[data-season='spring'] .season-layer {
+  --season-color: var(--season-spring);
+}
+.app[data-season='summer'] .season-layer {
+  --season-color: var(--season-summer);
+}
+.app[data-season='autumn'] .season-layer {
+  --season-color: var(--season-autumn);
+}
+.app[data-season='winter'] .season-layer {
+  --season-color: var(--season-winter);
+}
+/* Equinoccio o solsticio: un halo de sol arriba, además del matiz de abajo. */
+.season-layer.is-event {
+  opacity: calc(var(--season-tint-opacity) * 1.6);
+  background:
+    radial-gradient(40% 22% at 50% -6%, var(--accent-gold-bright), transparent 75%),
+    radial-gradient(120% 55% at 50% 110%, var(--season-color), transparent 70%),
+    radial-gradient(60% 30% at 0% 100%, var(--season-color), transparent 70%),
+    radial-gradient(60% 30% at 100% 100%, var(--season-color), transparent 70%);
+}
+.status__sky {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: center;
+}
+.status__sky[hidden] {
+  display: none;
+}
+.status__moon {
+  width: 14px;
+  height: 14px;
+}
+.status__solar {
+  color: var(--accent-gold-bright);
+  font-size: 0.85rem;
+  line-height: 1;
+}
+.daily__hand--moon {
+  grid-column: 1 / -1;
+}
+.daily__hand--moon .button {
+  border-color: var(--night-star);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--night-star) 45%, transparent);
+}
+
+/* ---------- Colección (Opciones) ---------- */
+.collection__group {
+  margin-top: var(--space-2);
+}
+.collection__title {
+  font-size: 0.8rem;
+  color: var(--text-on-table-muted);
+  margin-bottom: var(--space-1);
+}
+.collection__row {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding: 4px 2px 6px;
+  scroll-snap-type: x proximity;
+}
+.collection__item {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 25%, transparent);
+  background: color-mix(in srgb, var(--night-deep) 70%, transparent);
+  color: var(--text-on-table);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  scroll-snap-align: start;
+  touch-action: manipulation;
+}
+.collection__item[aria-pressed='true'] {
+  border-color: var(--accent-gold-bright);
+  box-shadow: 0 0 0 2px var(--accent-gold-bright);
+}
+.collection__item.is-locked {
+  opacity: 0.5;
+}
+.collection__item.is-locked .card {
+  filter: grayscale(0.85) brightness(0.7);
+}
+.collection__item--back .card {
+  width: 46px;
+  height: auto;
+}
+.collection__swatch {
+  width: 54px;
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--night-star) 25%, transparent);
+}
+.collection__swatch--table-night {
+  background: linear-gradient(180deg, #0a1430, #0f2620);
+}
+.collection__swatch--table-forest {
+  background: linear-gradient(180deg, #08121f 40%, #0d2818);
+}
+.collection__swatch--table-dawn {
+  background: linear-gradient(180deg, #0c1738, #2a2350 55%, #8a4a55);
+}
+.collection__swatch--table-snow {
+  background: linear-gradient(180deg, #101d33, #2b3d5c 70%, #c8d8ec);
+}
+.collection__swatch--orla-none,
+.collection__swatch--orla-ivy,
+.collection__swatch--orla-stars,
+.collection__swatch--orla-hearts {
+  background: var(--card-face-bg);
+  position: relative;
+}
+.collection__swatch--orla-ivy {
+  box-shadow: inset 0 0 0 3px var(--orla-leaf);
+}
+.collection__swatch--orla-stars {
+  box-shadow: inset 0 0 0 3px var(--accent-gold);
+}
+.collection__swatch--orla-hearts {
+  box-shadow: inset 0 0 0 3px var(--orla-heart);
+}
+.collection__hint:empty {
+  display: none;
+}
+
+/* ---------- Desafíos y récords ---------- */
+.challenges {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.challenges__summary {
+  margin: 0;
+  text-align: center;
+}
+.challenges__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.challenge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--night-deep) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 25%, transparent);
+}
+.challenge.is-done {
+  border-color: var(--accent-gold-bright);
+}
+.challenge__info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: start;
+}
+.challenge__name {
+  color: var(--night-star);
+  font-weight: 600;
+}
+.challenge__desc,
+.challenge__best {
+  color: var(--text-on-table-muted);
+  font-size: 0.8rem;
+}
+.challenge__best {
+  color: var(--accent-gold-bright);
+}
+.challenges__subtitle {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-title);
+  font-weight: 600;
+  color: var(--accent-gold-bright);
+}
+.status__score {
+  font-variant-numeric: tabular-nums;
+}
+.status__score[hidden] {
+  display: none;
+}
+.victory__result {
+  color: var(--accent-gold-bright);
+}
+
+/* ---------- Camino del bosque ---------- */
+.path {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+}
+.path__summary,
+.path__detail {
+  margin: 0;
+  text-align: center;
+}
+.path__detail {
+  min-height: 2.6em;
+  color: var(--text-on-table);
+  font-size: 0.85rem;
+}
+.path-map {
+  width: min(100%, 340px);
+  height: auto;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--night-deep) 0%, var(--night) 55%, #0f2a1c 100%);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 30%, transparent);
+}
+.path-map__star {
+  fill: var(--night-star);
+  opacity: 0.7;
+}
+.path-map__moon {
+  fill: var(--night-star);
+}
+.path-map__mountain {
+  fill: #1c2c48;
+}
+.path-map__snow {
+  fill: var(--night-star);
+  opacity: 0.6;
+}
+.path-map__forest {
+  fill: #0b1f15;
+}
+.path-map__trail {
+  fill: none;
+  stroke: var(--accent-gold);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.7;
+}
+.path-map__hit {
+  fill: transparent;
+}
+.path-map__node {
+  cursor: pointer;
+  outline: none;
+}
+.path-map__dot {
+  fill: var(--night-deep);
+  stroke: var(--text-on-table-muted);
+  stroke-width: 0.8;
+}
+.path-map__num {
+  font-size: 5px;
+  font-family: var(--font-ui);
+  fill: var(--text-on-table-muted);
+  pointer-events: none;
+}
+.path-map__node.is-open .path-map__dot {
+  stroke: var(--accent-gold-bright);
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 2px var(--accent-gold-bright));
+}
+.path-map__node.is-open .path-map__num {
+  fill: var(--night-star);
+}
+.path-map__node.is-done .path-map__dot {
+  fill: var(--accent-gold);
+  stroke: var(--accent-gold-bright);
+}
+.path-map__node.is-done .path-map__num {
+  fill: var(--night-deep);
+  font-weight: 700;
+}
+.path-map__node.is-locked {
+  cursor: default;
+  opacity: 0.55;
+}
+.path-map__node:focus-visible .path-map__dot {
+  stroke: var(--night-star);
+  stroke-width: 1.6;
+}
+
+/* --- Diario (v2) --- */
+.week-chart {
+  margin: 0 0 var(--space-4);
+}
+.week-chart__svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+}
+.week-chart__axis {
+  stroke: var(--text-on-table-muted);
+  stroke-width: 0.3;
+}
+.week-chart__played {
+  fill: var(--text-on-table-muted);
+  opacity: 0.35;
+}
+.week-chart__won {
+  fill: var(--accent-gold);
+}
+.week-chart__label {
+  fill: var(--text-on-table-muted);
+  font-family: var(--font-ui);
+  font-size: 3.2px;
+}
+.week-chart__caption {
+  text-align: center;
+}
+
+/* --- Secciones de opciones (v2) --- */
+.sheet__section {
+  border-top: 1px solid var(--line-subtle);
+  padding: var(--space-2) 0;
+}
+.sheet__section-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--touch-target-min);
+  justify-content: center;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+.sheet__section-title::-webkit-details-marker {
+  display: none;
+}
+.sheet__section-name {
+  font-family: var(--font-title);
+  font-size: 1.15rem;
+  color: var(--accent-gold-bright);
+}
+.sheet__section-name::before {
+  content: '▸ ';
+  display: inline-block;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.sheet__section[open] .sheet__section-name::before {
+  transform: rotate(90deg);
+}
+.sheet__section-hint {
+  font-size: 0.8rem;
+  color: var(--text-on-table-muted);
+}
+.sheet__section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+/* --- Grupos de la portada (v2) --- */
+.cover__group-title {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  font-weight: normal;
+  color: var(--text-on-table-muted);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+.cover__options {
+  justify-self: center;
+  margin-top: var(--space-2);
+}
+.cover__more.cover__more--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }

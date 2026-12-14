@@ -134,6 +134,61 @@ son Т/В/Д/К en lugar de A/J/Q/K.
   - Una escalera K→A del mismo palo se retira sola a la fundación, también al repartir.
 - **Desempate al tocar**: entre columnas se prefiere la del mismo palo.
 
+### Yukon (`src/engine/variants/yukon`, v2)
+
+- **Opciones**: `{ building: 'alternate' | 'suit' }`: color alternado (clásico) o mismo palo (la
+  variante rusa).
+- **Reparto**: 7 columnas; la columna i tiene i cartas boca abajo y 5 boca arriba (la primera,
+  una sola). Sin mazo.
+- **Reglas**: cualquier carta boca arriba se mueve con todas las que tiene encima, aunque no
+  estén en escalera. Columna vacía: solo un Rey. Fundaciones de a una carta.
+- Subidas automáticas: la regla de seguridad de siempre con color alternado; por palo, toda
+  carta que puede subir es segura.
+
+### Scorpion (`src/engine/variants/scorpion`, v2)
+
+- **Opciones**: `{ emptyColumn: 'king' | 'any' }`.
+- **Reparto**: 7 columnas de 7 (en las 4 primeras, 3 boca abajo) y 3 cartas de reserva que se
+  reparten una vez sobre las 3 primeras columnas.
+- **Reglas**: como Yukon, pero sobre el mismo palo. Una escalera Rey→As del mismo palo sube sola
+  a una fundación dentro de `apply` (como en Spider); se gana con las cuatro.
+
+## Progreso y logros (v2, `src/pwa/progress.ts` y `achievements.ts`)
+
+- **Registro** (`progress`): las últimas 30 partidas ganadas o abandonadas, con juego, opciones,
+  semilla, práctica, movimientos, tiempo, deshacer, pistas y día local (`AAAA-MM-DD`).
+- **Logros**: un catálogo de 32 funciones puras agrupadas en cinco constelaciones (Corazón de
+  Diana, Semilla, Raíz, Rama y Luna). `evaluateAchievements` recibe la partida recién terminada,
+  las estadísticas, el registro y los deshacer y pistas de la partida en curso, y devuelve los
+  logros nuevos.
+  - **El Corazón de Diana** es la primera y la más fácil: primera partida, primera victoria, 5
+    partidas, 3 victorias, 15 minutos, un deshacer, una pista y dos juegos distintos. Un test
+    verifica que se complete con una primera hora de juego normal antes que cualquier otra.
+    Completa, se enciende en el rosa del corazón de la portada.
+  - Se evalúan también después de cada jugada, deshacer y pista, así los del corazón se avisan
+    en el momento.
+  - Los acumulativos (victorias, rachas, horas) se evalúan también al abrir la app, así cuenta
+    lo jugado en la 1.x.
+  - Los de destreza (sin deshacer, sin pistas, opciones difíciles) miran solo la partida ganada.
+  - Los secretos no dicen cómo se consiguen hasta tenerlos (fase 2).
+- La partida guardada lleva la cuenta de deshacer y pistas, así no se pierde al retomarla.
+- Los textos están en `src/ui/i18n/achievements.ts`; un test exige los dos idiomas.
+- **Cielo de logros** (`src/ui/sky.ts`): cada constelación tiene una forma original (un
+  corazón, una semilla, raíces, una rama y una luna creciente) con una estrella por logro.
+  - Desde la portada, «Logros» muestra las cinco constelaciones: estrellas encendidas o
+    apagadas, líneas entre las encendidas y la constelación completa resaltada.
+  - Tocar una estrella (o Enter con teclado) dice qué logro es y cuándo se consiguió. Los
+    secretos se ven como «Logro secreto» hasta tenerlos.
+  - Al completar una constelación, se dibuja sobre la mesa unos segundos (con la victoria, o al
+    cerrar la portada si se completó con el progreso guardado).
+- **Cielo vivo** (`skyBackdrop` en `sky.ts`): las cinco constelaciones están escondidas en el
+  fondo de la mesa y de la portada (el corazón arriba a la izquierda). Sin logros, sus estrellas se ven como
+  las demás del mosaico y no hay líneas. Cada logro enciende su estrella (titila suave) y dos
+  vecinas encendidas se unen; una constelación completa se vuelve dorada (el
+  corazón, rosa). El mosaico
+  `table-sky.svg` ya no trae líneas fijas.
+- El plan completo de la 2.0 está en [PLAN-V2.md](PLAN-V2.md).
+
 ## Interfaz (`src/ui`)
 
 - **Portada** (`cover.ts`): un `<dialog>` a pantalla completa al abrir la app, con el título
@@ -221,6 +276,8 @@ manos que el solver verificó como ganables, y sus estadísticas se llevan apart
   | Spider 1 palo  | búsqueda en el momento                                  | 20.000 nodos por semilla |
   | Spider 2 palos | lista de semillas pre-verificadas (`verified-seeds.ts`) | —                        |
   | Spider 4 palos | no se verifica (el solver no las resuelve a tiempo)     | —                        |
+  | Yukon          | búsqueda en el momento (todos los moves legales)        | 20.000 nodos por semilla |
+  | Scorpion       | búsqueda en el momento (todos los moves legales)        | 20.000 nodos por semilla |
 
 - **UI**:
   - `src/ui/solver.worker.ts` corre las búsquedas fuera del hilo de la interfaz, con un límite
@@ -266,7 +323,8 @@ reglas y consejos.
 - **Almacenamiento**: localStorage con prefijo versionado `solitario:v1:` y todo dentro de
   try/catch (modo privado o cuota llena no rompen el juego).
   - Claves: `game`, `settings` (idioma elegido, subida automática, última variante y sus
-    opciones) y `stats`.
+    opciones), `stats`, `progress` (diario de
+    30 partidas y logros) y `daily` (manos del día jugadas).
 - **Estadísticas**: se guardan por variante y combinación de opciones; la portada las muestra
   sumadas por juego (normal y práctica aparte), con el tiempo total jugado.
   - Una partida cuenta como jugada desde el primer move.
@@ -276,6 +334,95 @@ reglas y consejos.
   - Tiempo jugado (`playTimeMs`): al guardar se suma lo jugado desde la última vez, de a
     tramos de al menos un segundo. La partida guardada recuerda cuánto ya se sumó
     (`creditedMs`) para no contarlo dos veces al retomarla.
+
+### Mano del día y luna (v2)
+
+- `src/pwa/daily.ts`: la semilla del día es `createRng(día, 'daily:<juego>')` pasada a bytes,
+  así todos los que abren la app el mismo día (en su fecha local) reciben la misma mano. Se
+  juega con las opciones por defecto de cada juego.
+- El registro `daily` guarda por día y juego el mejor resultado (una victoria no se pisa con un
+  abandono). La racha cuenta días seguidos con alguna mano del día jugada; sigue viva hasta que
+  termina el día siguiente.
+- La partida guardada recuerda su modo (`src/pwa/game-mode.ts`: normal, del día, desafío o
+  camino) para retomarla igual. Las manos especiales no cambian las opciones normales del
+  jugador.
+- `src/pwa/moon.ts`: la fase para dibujar sale del mes sinódico medio; los días de luna llena y
+  nueva, del algoritmo de Meeus (minutos de error), en UTC para que sean los mismos para todos.
+- Compartir usa `navigator.share` y, si no existe, el portapapeles. El texto lleva solo el
+  día, el juego, los movimientos y el tiempo.
+
+### Luna y estaciones en la mesa (v2)
+
+- La barra de estado muestra la luna de hoy (con su nombre para lectores de pantalla) y, en los
+  equinoccios y solsticios, un símbolo de sol.
+- `src/pwa/seasons.ts`: equinoccios y solsticios por Meeus (cap. 27) y la estación del día. El
+  hemisferio se elige en Opciones; en automático sale del huso horario (sin pedir ubicación).
+- `.season-layer`: un matiz muy tenue abajo de la mesa según la estación (tokens
+  `--season-*`) y un halo de sol arriba el día del evento. Se apaga con "Luna y estaciones".
+- En luna llena y nueva hay una quinta mano del día (`moon` en el registro): Klondike de a 3 en
+  luna llena y Spider de 2 palos en luna nueva. Sus logros piden ganar esa mano.
+
+### Coleccionables (v2)
+
+- `src/pwa/collection.ts`: listas de reversos (9), mesas (4) y orlas (4), y qué logro o
+  constelación desbloquea cada uno (`REQUIREMENTS`). `effectiveChoice` vuelve al de base si lo
+  elegido no está disponible.
+- Arte en `src/design/collectibles-sprite.ts` (símbolos `back-<id>` y `orla-<id>` del sprite).
+  Cada reverso cambia sus colores con variables CSS en `.card--back-<id>` (`card.css`), que se
+  heredan dentro de los `<use>`. El nivel compacto usa el mismo dibujo con esos colores.
+- Mesas: `data-table` en el `<body>` y reglas en `table.css` (`table-forest.svg`,
+  `table-snow.svg`). Todo se ve en el catálogo.
+- Al desbloquear algo, el aviso del logro suma "Nuevo en la colección".
+
+### Desafíos, puntaje y récords (v2)
+
+- `src/pwa/challenges.ts`: 8 desafíos (juego, opciones fijas y reglas). Cada intento busca una
+  mano verificada con el solver (como el modo práctica). Las reglas "sin deshacer" y "sin
+  pistas" desactivan esos botones; los topes de movimientos y tiempo se revisan en cada jugada y,
+  si se pasan, se avisa una vez y la partida sigue como normal.
+- `src/pwa/score.ts`: puntaje puro (cartas en fundación, bonus por ganar y por tiempo; deshacer y
+  pistas restan). Se muestra en la barra si se activa en Opciones y siempre en el panel de
+  victoria.
+- `src/pwa/records.ts` (clave `records`): mejor puntaje por juego y desafíos superados. La
+  portada los muestra en "Desafíos".
+
+### Camino del bosque (v2)
+
+- `src/pwa/forest-path.ts`: 15 tramos (bosque, montaña y cielo) con juego, opciones y una
+  semilla fija. Las semillas salen de `tests/tools/curate-forest-path.test.ts`, que mide los
+  nodos que necesita el solver para ganar cada mano y elige más difíciles a medida que el mismo
+  juego se repite. Para regenerarlas:
+  `CURATE_PATH=1 CURATE_LEVELS=0-4 npx vitest run curate-forest-path` (se puede partir en rangos
+  y correr en paralelo) y copiar `PATH_SEEDS` al archivo.
+- Progreso en la clave `path`. Cada tramo ganado abre el siguiente; "Nueva" lleva al próximo.
+  El mapa (`src/ui/path-view.ts`) es un SVG con un círculo por tramo.
+
+### Pulido (v2)
+
+- **Repetición**: el panel de victoria tiene "Ver la repetición". Rearma una sesión desde el
+  reparto con los moves guardados (`snapshot()`) y los rehace de a uno cada 200 ms. Tocar la
+  mesa la corta y vuelve al panel.
+- **Jugadas que no valen** (solo en práctica): `explainIllegal` (`src/engine/variants/shared/
+explain.ts`) devuelve un código de motivo según las reglas de cada juego; la UI lo traduce
+  (`illegal.<motivo>`). Se muestra al soltar sobre una pila equivocada y al tocar una carta sin
+  destino.
+- **Diario**: las últimas 30 partidas (`progress.journal`) con semilla y "Jugar otra vez", y un
+  gráfico SVG de las últimas 8 semanas (`src/pwa/weekly.ts`, clave `weekly`, un año guardado)
+  con el juego favorito.
+- **Sonido ambiente** (`src/ui/ambient.ts`): viento (ruido filtrado), grillos y campanitas
+  sintetizados con Web Audio, sin archivos. Apagado por defecto; se pausa en segundo plano.
+- **Celebraciones**: estrella (por defecto), corazón (al completar El Corazón de Diana), luna
+  (mano del día), aurora (desafíos y camino) y lluvia de estrellas (récord).
+- **Velocidad de animación**: `data-speed` en `<html>`. "Normal" (por defecto) usa 200/320/420
+  ms; "Rápida" deja los valores de 1.x (150/220/300 ms). Movimiento reducido gana siempre.
+- **Palos de Spider**: opciones `oneSuit` (con 1 palo) y `redSuit`/`blackSuit` (con 2). Cambiar
+  los palos no cambia el orden de los rangos, así que las semillas verificadas siguen sirviendo.
+  La elección del jugador también se aplica en el camino, la mano del día y los desafíos.
+- **Opciones y portada**: la hoja de opciones se arma en secciones `<details>` (helper `section` en
+  `openSheet`); la portada agrupa sus botones en Jugar, Retos y Tu progreso, con Opciones al final.
+- **Zoom por doble toque (iOS)**: `touch-action: manipulation` en toda la página, `touchend` y
+  `gesturestart` cancelados en la mesa, y si igual quedó con zoom, tocar la mesa lo restablece
+  reescribiendo el viewport.
 
 ### Pantalla de inicio de iOS
 

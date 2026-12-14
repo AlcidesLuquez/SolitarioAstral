@@ -16,6 +16,20 @@ export interface Settings {
   readonly optionsByVariant: Readonly<Record<string, unknown>>;
   /** Variantes cuya ayuda de práctica ya se mostró sola una vez. */
   readonly helpSeen: readonly string[];
+  /** Luna del día y matiz de la estación en la mesa (v2). */
+  readonly ambience: boolean;
+  /** Hemisferio para las estaciones; `auto` lo deduce del huso horario. */
+  readonly hemisphere: 'auto' | 'north' | 'south';
+  /** Coleccionables elegidos (se validan contra lo desbloqueado al usarlos). */
+  readonly back: string;
+  readonly table: string;
+  readonly orla: string;
+  /** Mostrar el puntaje en la barra de estado (v2). */
+  readonly showScore: boolean;
+  /** Sonido ambiente de bosque de noche (v2). */
+  readonly ambientSound: boolean;
+  /** Velocidad de las animaciones de cartas: normal (algo más lenta) o rápida (la de 1.x). */
+  readonly animationSpeed: 'normal' | 'fast';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,12 +42,23 @@ export const DEFAULT_SETTINGS: Settings = {
   variant: 'klondike',
   optionsByVariant: {},
   helpSeen: [],
+  ambience: true,
+  hemisphere: 'auto',
+  back: 'classic',
+  table: 'night',
+  orla: 'none',
+  showScore: false,
+  ambientSound: false,
+  animationSpeed: 'normal',
 };
 
 export function parseSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
   const { locale, autoFoundation, winnableOnly, showTimer, largeIndices, sound } = value;
-  const { variant, optionsByVariant, helpSeen } = value;
+  const { variant, optionsByVariant, helpSeen, ambience, hemisphere, back, table, orla } = value;
+  const { showScore, ambientSound, animationSpeed } = value;
+  const id = (v: unknown, fallback: string): string =>
+    typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : fallback;
   return {
     locale: locale === 'es' || locale === 'ru' ? locale : null,
     autoFoundation: typeof autoFoundation === 'boolean' ? autoFoundation : true,
@@ -46,5 +71,13 @@ export function parseSettings(value: unknown): Settings {
     helpSeen: Array.isArray(helpSeen)
       ? helpSeen.filter((v): v is string => typeof v === 'string')
       : [],
+    ambience: typeof ambience === 'boolean' ? ambience : true,
+    hemisphere: hemisphere === 'north' || hemisphere === 'south' ? hemisphere : 'auto',
+    back: id(back, 'classic'),
+    table: id(table, 'night'),
+    orla: id(orla, 'none'),
+    showScore: showScore === true,
+    ambientSound: ambientSound === true,
+    animationSpeed: animationSpeed === 'fast' ? 'fast' : 'normal',
   };
 }
