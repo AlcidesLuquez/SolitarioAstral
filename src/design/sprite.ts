@@ -7,6 +7,7 @@
  *   s-fill (color del palo, currentColor) · s-detail (nervaduras/facetas en color pergamino)
  *   s-gold / s-gold-line · s-night · s-star · s-orn (orla vegetal) · s-line (líneas de constelación)
  */
+import { COLLECTIBLES_SVG } from './collectibles-sprite';
 
 /* ---------- Palos ---------- */
 
@@ -312,7 +313,7 @@ ${TREE_QUARTER}
 </symbol>`;
 
 /** Marcado completo del sprite. Es una constante del código: no contiene datos externos. */
-export const SPRITE_MARKUP = `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><defs>${SUITS_SVG}${CELESTIAL_SVG}${ORNAMENT_SVG}${ACES_SVG}${FACES_SVG}${CONSTELLATIONS_SVG}${BACK_SVG}</defs></svg>`;
+export const SPRITE_MARKUP = `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><defs>${SUITS_SVG}${CELESTIAL_SVG}${ORNAMENT_SVG}${ACES_SVG}${FACES_SVG}${CONSTELLATIONS_SVG}${BACK_SVG}${COLLECTIBLES_SVG}</defs></svg>`;
 
 export const SPRITE_ID = 'solitario-sprite';
 

@@ -120,6 +120,17 @@ export class Board {
     this.largeIndices = enabled;
   }
 
+  /** Reverso y orla elegidos (coleccionables). Fuerza a redibujar las cartas en el próximo render. */
+  private back = 'classic';
+  private orla = 'none';
+
+  setCosmetics(back: string, orla: string): void {
+    if (back === this.back && orla === this.orla) return;
+    this.back = back;
+    this.orla = orla;
+    for (const el of this.cardEls.values()) el.detail = null;
+  }
+
   private measure(layout: LayoutDescriptor, state: GameState): Geometry {
     const style = getComputedStyle(document.documentElement);
     return computeGeometry(layout, state.piles, {
@@ -195,6 +206,8 @@ export class Board {
         faceUp: card.faceUp,
         detail,
         locale,
+        back: this.back,
+        orla: this.orla,
       }),
     );
     el.wrap.setAttribute('aria-label', card.faceUp ? cardName(card.suit, card.rank, locale) : '');

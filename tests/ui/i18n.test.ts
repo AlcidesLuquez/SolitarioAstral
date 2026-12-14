@@ -6,6 +6,7 @@ import { HELP, helpFor } from '../../src/ui/i18n/help';
 import { variantRegistry } from '../../src/engine';
 import { ACHIEVEMENTS, CONSTELLATIONS } from '../../src/pwa/achievements';
 import { MOON_PHASES } from '../../src/pwa/moon';
+import { BACKS, ORLAS, TABLES } from '../../src/pwa/collection';
 import { ACHIEVEMENT_TEXT } from '../../src/ui/i18n/achievements';
 
 describe('i18n', () => {
@@ -80,6 +81,20 @@ describe('i18n', () => {
     for (const name of MOON_PHASES) {
       expect(es[`moon.${name}`]).toBeTruthy();
       expect(ru[`moon.${name}`]).toBeTruthy();
+    }
+  });
+
+  it('cada coleccionable tiene nombre en los dos idiomas', () => {
+    const keys = [
+      ...BACKS.map((id) => `collect.back.${id}`),
+      ...TABLES.map((id) => `collect.table.${id}`),
+      ...ORLAS.map((id) => `collect.orla.${id}`),
+    ];
+    const esTable: Readonly<Record<string, string>> = es;
+    const ruTable: Readonly<Record<string, string>> = ru;
+    for (const key of keys) {
+      expect(esTable[key]).toBeTruthy();
+      expect(ruTable[key]).toBeTruthy();
     }
   });
 });

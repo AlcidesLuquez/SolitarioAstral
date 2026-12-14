@@ -2,6 +2,7 @@
  * Catálogo visual (/catalog.html): las 52 cartas, el reverso y mesas de ejemplo, en tamaño
  * grande y en tamaño Spider, para revisar la dirección visual en el iPhone.
  */
+import { BACKS, ORLAS } from '../pwa/collection';
 import './fonts.css';
 import './tokens.css';
 import './table.css';
@@ -75,9 +76,44 @@ function deckRows(detail: CardDetail, sizeClass: string, locale: Locale): HTMLEl
     for (const rank of RANKS) row.appendChild(cell(card(suit, rank, true, detail, locale)));
     return row;
   });
+  // Reversos coleccionables (v2), con su nombre interno.
   const backs = el('div', `catalog__row ${sizeClass}`);
-  backs.appendChild(cell(card('spades', 1, false, detail, locale)));
+  for (const back of BACKS) {
+    backs.appendChild(
+      cell(
+        createCardElement(document, {
+          suit: 'spades',
+          rank: 1,
+          faceUp: false,
+          detail,
+          locale,
+          back,
+        }),
+        back,
+      ),
+    );
+  }
   rows.push(backs);
+  // Orlas de las figuras (v2): la reina de corazones con cada una.
+  if (detail === 'full') {
+    const orlas = el('div', `catalog__row ${sizeClass}`);
+    for (const orla of ORLAS) {
+      orlas.appendChild(
+        cell(
+          createCardElement(document, {
+            suit: 'hearts',
+            rank: 12,
+            faceUp: true,
+            detail,
+            locale,
+            orla,
+          }),
+          orla,
+        ),
+      );
+    }
+    rows.push(orlas);
+  }
   return rows;
 }
 

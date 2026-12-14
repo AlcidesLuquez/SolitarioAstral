@@ -341,6 +341,18 @@ reglas y consejos.
 - En luna llena y nueva hay una quinta mano del día (`moon` en el registro): Klondike de a 3 en
   luna llena y Spider de 2 palos en luna nueva. Sus logros piden ganar esa mano.
 
+### Coleccionables (v2)
+
+- `src/pwa/collection.ts`: listas de reversos (9), mesas (4) y orlas (4), y qué logro o
+  constelación desbloquea cada uno (`REQUIREMENTS`). `effectiveChoice` vuelve al de base si lo
+  elegido no está disponible.
+- Arte en `src/design/collectibles-sprite.ts` (símbolos `back-<id>` y `orla-<id>` del sprite).
+  Cada reverso cambia sus colores con variables CSS en `.card--back-<id>` (`card.css`), que se
+  heredan dentro de los `<use>`. El nivel compacto usa el mismo dibujo con esos colores.
+- Mesas: `data-table` en el `<body>` y reglas en `table.css` (`table-forest.svg`,
+  `table-snow.svg`). Todo se ve en el catálogo.
+- Al desbloquear algo, el aviso del logro suma "Nuevo en la colección".
+
 ### Pantalla de inicio de iOS
 
 `src/design/splash/splash.html` ("Cartas con Diana ♥" / «Карты с Дианой ♥») se renderiza con

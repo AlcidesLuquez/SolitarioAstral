@@ -20,6 +20,10 @@ export interface Settings {
   readonly ambience: boolean;
   /** Hemisferio para las estaciones; `auto` lo deduce del huso horario. */
   readonly hemisphere: 'auto' | 'north' | 'south';
+  /** Coleccionables elegidos (se validan contra lo desbloqueado al usarlos). */
+  readonly back: string;
+  readonly table: string;
+  readonly orla: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,12 +38,17 @@ export const DEFAULT_SETTINGS: Settings = {
   helpSeen: [],
   ambience: true,
   hemisphere: 'auto',
+  back: 'classic',
+  table: 'night',
+  orla: 'none',
 };
 
 export function parseSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
   const { locale, autoFoundation, winnableOnly, showTimer, largeIndices, sound } = value;
-  const { variant, optionsByVariant, helpSeen, ambience, hemisphere } = value;
+  const { variant, optionsByVariant, helpSeen, ambience, hemisphere, back, table, orla } = value;
+  const id = (v: unknown, fallback: string): string =>
+    typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : fallback;
   return {
     locale: locale === 'es' || locale === 'ru' ? locale : null,
     autoFoundation: typeof autoFoundation === 'boolean' ? autoFoundation : true,
@@ -54,5 +63,8 @@ export function parseSettings(value: unknown): Settings {
       : [],
     ambience: typeof ambience === 'boolean' ? ambience : true,
     hemisphere: hemisphere === 'north' || hemisphere === 'south' ? hemisphere : 'auto',
+    back: id(back, 'classic'),
+    table: id(table, 'night'),
+    orla: id(orla, 'none'),
   };
 }

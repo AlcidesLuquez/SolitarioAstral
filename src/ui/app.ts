@@ -42,6 +42,15 @@ import {
   type Hemisphere,
 } from '../pwa/seasons';
 import { moonIcon } from './moon-icon';
+import { collectionField, collectionItemName } from './collection-view';
+import {
+  BACKS,
+  effectiveChoice,
+  newlyCollected,
+  ORLAS,
+  REQUIREMENTS,
+  TABLES,
+} from '../pwa/collection';
 import { moonName } from './daily-view';
 import { NORMAL_MODE, type GameMode } from '../pwa/game-mode';
 import { parseSettings, type Settings } from '../pwa/settings';
@@ -231,6 +240,7 @@ export class App {
 
     this.board = new Board(boardHost, this.tr);
     this.board.setLargeIndices(this.settings.largeIndices);
+    this.applyCosmetics();
     this.sounds.setEnabled(this.settings.sound);
     this.completeButton.type = 'button';
     this.completeButton.hidden = true;
@@ -373,6 +383,16 @@ export class App {
     return ids;
   }
 
+  /** Reverso, orla y fondo elegidos, si están desbloqueados (si no, los de base). */
+  private applyCosmetics(): void {
+    const unlocked = this.progress.unlocked;
+    const back = effectiveChoice(BACKS, REQUIREMENTS.back, this.settings.back, unlocked);
+    const orla = effectiveChoice(ORLAS, REQUIREMENTS.orla, this.settings.orla, unlocked);
+    const table = effectiveChoice(TABLES, REQUIREMENTS.table, this.settings.table, unlocked);
+    document.body.dataset['table'] = table;
+    this.board.setCosmetics(back, orla);
+  }
+
   /** Redibuja el fondo con las estrellas encendidas según los logros. */
   private refreshSky(): void {
     const unlocked = this.progress.unlocked;
@@ -417,7 +437,14 @@ export class App {
 
   private announceUnlocks(ids: readonly string[]): void {
     if (ids.length === 0) return;
-    this.showToast(this.unlockMessage(ids));
+    const after = this.progress.unlocked;
+    const before = Object.fromEntries(Object.entries(after).filter(([id]) => !ids.includes(id)));
+    const items = newlyCollected(before, after).map((item) =>
+      collectionItemName(this.tr, item.kind, item.id),
+    );
+    const extra =
+      items.length > 0 ? ` · ${this.tr.t('collectNew', { names: items.join(', ') })}` : '';
+    this.showToast(this.unlockMessage(ids) + extra);
     this.celebrateConstellations(ids);
   }
 
@@ -1266,6 +1293,18 @@ export class App {
       this.board.setLargeIndices(on);
       this.board.render(this.session.state, this.session.layout, 'instant');
     });
+    content.appendChild(
+      collectionField(
+        tr,
+        this.progress.unlocked,
+        { back: this.settings.back, table: this.settings.table, orla: this.settings.orla },
+        (kind, id) => {
+          this.saveSettings({ [kind]: id });
+          this.applyCosmetics();
+          this.board.render(this.session.state, this.session.layout, 'instant');
+        },
+      ),
+    );
     toggle('ambience', this.settings.ambience, (on) => {
       this.saveSettings({ ambience: on });
       this.refreshAmbience();

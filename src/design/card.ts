@@ -12,10 +12,17 @@ export interface CardView {
   readonly faceUp: boolean;
   readonly detail: CardDetail;
   readonly locale: Locale;
+  /** Reverso elegido (v2); por defecto, el clásico. */
+  readonly back?: string;
+  /** Orla de las figuras (v2); por defecto, ninguna. */
+  readonly orla?: string;
 }
 
 /** Ancho de la carta en unidades del viewBox (alto: 140). */
 export const CARD_VIEW_WIDTH = 100;
+
+/** Ids de reverso y orla: van en clases y `href`, así que solo letras minúsculas. */
+const SAFE_ID = /^[a-z]{1,20}$/;
 export const CARD_VIEW_HEIGHT = 140;
 
 /** Umbral por defecto si el token `--card-compact-below` no está disponible. */
@@ -106,6 +113,8 @@ function fullFace(doc: Document, view: CardView): Element[] {
     const rank = view.rank as 11 | 12 | 13; // acotado por el if
     const sign = FACE_SIGNS[view.suit][rank - 11];
     parts.push(use(doc, 'frame-face', 0, 0, 100, 140));
+    if (view.orla && view.orla !== 'none' && SAFE_ID.test(view.orla))
+      parts.push(use(doc, `orla-${view.orla}`, 0, 0, 100, 140));
     if (rank === 11) parts.push(use(doc, 'attr-staff', 0, 0, 100, 140));
     parts.push(
       use(doc, 'medallion', 27, 50, 46, 46),
@@ -165,10 +174,12 @@ export function createCardElement(doc: Document, view: CardView): SVGSVGElement 
       ...(view.detail === 'full' ? fullFace(doc, view) : compactFace(doc, view)),
     ];
   } else {
-    classes.push('card--back');
+    const back = view.back !== undefined && SAFE_ID.test(view.back) ? view.back : 'classic';
+    classes.push('card--back', `card--back-${back}`);
     label = cardBackName(view.locale);
+    const full = back === 'classic' ? 'back-full' : `back-${back}`;
     content = [
-      use(doc, view.detail === 'full' ? 'back-full' : 'back-compact', 0, 0, 100, 140),
+      use(doc, view.detail === 'full' ? full : 'back-compact', 0, 0, 100, 140),
       svgEl(doc, 'rect', { class: 'card__edge', x: 0.5, y: 0.5, width: 99, height: 139, rx: 7 }),
     ];
   }

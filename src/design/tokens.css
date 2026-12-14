@@ -19,6 +19,9 @@
   --card-face-edge: #c9b68a;
   --card-ornament: #7d8f5f; /* orla vegetal (verde musgo suave) */
   --card-ornament-opacity: 0.85;
+  /* Orlas coleccionables de las figuras (v2). */
+  --orla-leaf: #4f7d48;
+  --orla-heart: #c4566c;
 
   /* Palos: "rojos" cobre, "negros" índigo. Se distinguen por color y por forma. */
   --suit-red: #a23a1f;

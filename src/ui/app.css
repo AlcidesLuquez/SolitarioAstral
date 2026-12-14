@@ -1326,3 +1326,90 @@ body {
   border-color: var(--night-star);
   box-shadow: 0 0 10px color-mix(in srgb, var(--night-star) 45%, transparent);
 }
+
+/* ---------- Colección (Opciones) ---------- */
+.collection__group {
+  margin-top: var(--space-2);
+}
+.collection__title {
+  font-size: 0.8rem;
+  color: var(--text-on-table-muted);
+  margin-bottom: var(--space-1);
+}
+.collection__row {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding: 4px 2px 6px;
+  scroll-snap-type: x proximity;
+}
+.collection__item {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 25%, transparent);
+  background: color-mix(in srgb, var(--night-deep) 70%, transparent);
+  color: var(--text-on-table);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  scroll-snap-align: start;
+  touch-action: manipulation;
+}
+.collection__item[aria-pressed='true'] {
+  border-color: var(--accent-gold-bright);
+  box-shadow: 0 0 0 2px var(--accent-gold-bright);
+}
+.collection__item.is-locked {
+  opacity: 0.5;
+}
+.collection__item.is-locked .card {
+  filter: grayscale(0.85) brightness(0.7);
+}
+.collection__item--back .card {
+  width: 46px;
+  height: auto;
+}
+.collection__swatch {
+  width: 54px;
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--night-star) 25%, transparent);
+}
+.collection__swatch--table-night {
+  background: linear-gradient(180deg, #0a1430, #0f2620);
+}
+.collection__swatch--table-forest {
+  background: linear-gradient(180deg, #08121f 40%, #0d2818);
+}
+.collection__swatch--table-dawn {
+  background: linear-gradient(180deg, #0c1738, #2a2350 55%, #8a4a55);
+}
+.collection__swatch--table-snow {
+  background: linear-gradient(180deg, #101d33, #2b3d5c 70%, #c8d8ec);
+}
+.collection__swatch--orla-none,
+.collection__swatch--orla-ivy,
+.collection__swatch--orla-stars,
+.collection__swatch--orla-hearts {
+  background: var(--card-face-bg);
+  position: relative;
+}
+.collection__swatch--orla-ivy {
+  box-shadow: inset 0 0 0 3px var(--orla-leaf);
+}
+.collection__swatch--orla-stars {
+  box-shadow: inset 0 0 0 3px var(--accent-gold);
+}
+.collection__swatch--orla-hearts {
+  box-shadow: inset 0 0 0 3px var(--orla-heart);
+}
+.collection__hint:empty {
+  display: none;
+}

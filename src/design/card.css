@@ -147,3 +147,90 @@
   stroke-linejoin: round;
   opacity: var(--slot-rune-opacity);
 }
+
+/* ---------- Coleccionables (v2): colores de cada reverso y orlas ---------- */
+/* Las variables se heredan dentro de los <use> del sprite. */
+.card--back-oak {
+  --night-deep: #1c2a19;
+  --night: #2b3d23;
+  --accent-gold: #d9b45a;
+  --night-star: #efe2b0;
+}
+.card--back-willow {
+  --night-deep: #112d2b;
+  --night: #1b4440;
+  --accent-gold: #b8d8c0;
+  --night-star: #e8f2ea;
+}
+.card--back-aurora {
+  --night-deep: #0a1530;
+  --night: #10234a;
+  --accent-gold: #8fd6c8;
+  --night-star: #d6c8ff;
+  --aurora-a: #6fe3b0;
+  --aurora-b: #b49cff;
+}
+.card--back-eclipse {
+  --night-deep: #07070c;
+  --night: #15131d;
+  --accent-gold: #e8b84a;
+  --night-star: #f6e7b8;
+}
+.card--back-spring {
+  --night-deep: #2a1f33;
+  --night: #3d2c48;
+  --accent-gold: #f2b7c9;
+  --night-star: #fbe6ee;
+}
+.card--back-summer {
+  --night-deep: #3a1d0c;
+  --night: #582d12;
+  --accent-gold: #f4c460;
+  --night-star: #fff0c2;
+}
+.card--back-autumn {
+  --night-deep: #2e1508;
+  --night: #4a2410;
+  --accent-gold: #e0904a;
+  --night-star: #f6d6a8;
+}
+.card--back-winter {
+  --night-deep: #142235;
+  --night: #22385a;
+  --accent-gold: #cfe3f7;
+  --night-star: #ffffff;
+}
+.s-night-line {
+  fill: none;
+  stroke: var(--night-deep);
+  stroke-width: 1.2;
+}
+.s-aurora-a,
+.s-aurora-b {
+  stroke-width: 7;
+  opacity: 0.55;
+  filter: blur(0.6px);
+}
+.s-aurora-a {
+  stroke: var(--aurora-a, var(--accent-gold));
+}
+.s-aurora-b {
+  stroke: var(--aurora-b, var(--night-star));
+}
+.s-aurora-a.s-aurora-thin {
+  stroke-width: 4;
+}
+.s-orla-vine {
+  fill: none;
+  stroke: var(--orla-leaf);
+  stroke-width: 0.9;
+}
+.s-orla-leaf {
+  fill: var(--orla-leaf);
+}
+.s-orla-dot {
+  fill: var(--accent-gold);
+}
+.s-orla-heart {
+  fill: var(--orla-heart);
+}
