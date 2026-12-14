@@ -355,11 +355,15 @@ export class App {
   }
 
   private statsFor(): Stats {
-    return this.stats[statsKey(this.session.variantId, this.session.options)] ?? EMPTY_STATS;
+    return this.stats[this.currentStatsKey()] ?? EMPTY_STATS;
+  }
+
+  private currentStatsKey(): string {
+    return statsKey(this.session.variantId, this.session.options, this.verified);
   }
 
   private updateStats(change: (stats: Stats) => Stats): void {
-    const key = statsKey(this.session.variantId, this.session.options);
+    const key = this.currentStatsKey();
     this.stats = { ...this.stats, [key]: change(this.stats[key] ?? EMPTY_STATS) };
     this.store.write(KEY_STATS, this.stats);
   }
@@ -489,11 +493,11 @@ export class App {
   newGame(variantId: string, options: unknown, seed: string, verified = false): void {
     this.searchToken++;
     this.searching = false;
-    this.verified = verified;
     this.flushPending();
     this.hideVictory();
-    // Abandonar una partida empezada y sin ganar corta la racha.
+    // Abandonar una partida empezada y sin ganar corta la racha (en la tabla de esa partida).
     if (this.counted && !this.recordedWin) this.updateStats(recordLoss);
+    this.verified = verified;
     this.counted = false;
     this.recordedWin = false;
     this.elapsedMs = 0;

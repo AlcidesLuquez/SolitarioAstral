@@ -175,7 +175,11 @@ son Т/В/Д/К en lugar de A/J/Q/K.
 - **Victoria**: constelación de cartas, movimientos, tiempo, racha y partidas ganadas. Los
   botones son "Nueva partida" y "Ver la mesa".
 
-## Solver y "solo manos ganables"
+## Solver y modo práctica
+
+El juego normal reparte manos aleatorias puras: como con un mazo real, algunas no tienen
+solución. El **modo práctica** (apagado por defecto, en Opciones) es para aprender: reparte solo
+manos que el solver verificó como ganables, y sus estadísticas se llevan aparte.
 
 - **Motor** (`src/engine/solver`, puro):
   - Búsqueda best-first con estados ya vistos descartados por una clave canónica: columnas,
@@ -203,9 +207,9 @@ son Т/В/Д/К en lugar de A/J/Q/K.
 - **UI**:
   - `src/ui/solver.worker.ts` corre las búsquedas fuera del hilo de la interfaz, con un límite
     de 6 s.
-  - Mientras busca, la mesa sigue jugable y la barra dice "Buscando mano ganable…".
-  - Una mano verificada muestra "✦ ganable" en la barra. En Opciones se lee "Mano verificada
-    como ganable" o "Mano aleatoria pura (sin verificar)".
+  - Mientras busca, la mesa sigue jugable y la barra dice "Buscando mano de práctica…".
+  - Una mano verificada muestra "✦ práctica" en la barra. En Opciones se lee "Mano de práctica:
+    verificada, tiene solución" o "Mano aleatoria pura (sin verificar)".
   - Si no se encuentra a tiempo, se reparte una mano aleatoria marcada como no verificada.
 - **Semillas de Spider 2 palos**: se regeneran con
   `FIND_SEEDS=80 npx vitest run find-winnable-seeds`, que tarda varios minutos. La salida se

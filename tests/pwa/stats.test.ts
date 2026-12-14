@@ -35,6 +35,13 @@ describe('estadísticas', () => {
     expect(statsKey('spider', null)).toBe('spider');
   });
 
+  it('las partidas de práctica tienen su propia clave', () => {
+    expect(statsKey('freecell', { freeCells: 4 }, true)).not.toBe(
+      statsKey('freecell', { freeCells: 4 }),
+    );
+    expect(statsKey('spider', null, true)).toBe('spider|practice');
+  });
+
   it('parsea tablas guardadas descartando basura', () => {
     const table = parseStatsTable({
       a: { played: 3, won: 1, streak: -2, bestStreak: 'x', bestTimeMs: 5, bestMoves: null },

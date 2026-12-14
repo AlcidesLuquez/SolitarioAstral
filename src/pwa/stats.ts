@@ -23,11 +23,14 @@ export const EMPTY_STATS: Stats = {
 export type StatsTable = Readonly<Record<string, Stats>>;
 
 /** Clave estable: las opciones se ordenan por nombre para que el orden no cambie la clave. */
-export function statsKey(variant: string, options: unknown): string {
-  if (!isRecord(options)) return variant;
-  const parts = Object.keys(options)
-    .sort()
-    .map((key) => `${key}=${JSON.stringify(options[key])}`);
+export function statsKey(variant: string, options: unknown, practice = false): string {
+  const parts = isRecord(options)
+    ? Object.keys(options)
+        .sort()
+        .map((key) => `${key}=${JSON.stringify(options[key])}`)
+    : [];
+  // Las partidas de práctica (manos verificadas) no se mezclan con las aleatorias.
+  if (practice) parts.push('practice');
   return [variant, ...parts].join('|');
 }
 

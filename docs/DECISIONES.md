@@ -69,17 +69,18 @@ puede revertir: indicar cuál y se ajusta.
 | 35  | Ícono: el emblema rúnico del dorso, dorado sobre la noche.                                     | Una carta o un As.                                               |
 | 36  | El catálogo (`/catalog.html`) no se precachea: es una herramienta de diseño.                   | Precachearlo también.                                            |
 
-## Fase 8 (solver y "solo manos ganables")
+## Fase 8 (solver y modo práctica)
 
-| #   | Decisión                                                                                                       | Alternativas                                                                          |
-| --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 37  | Un solver genérico (best-first + podas por variante) en lugar de uno distinto por juego.                       | Solvers especializados: A* para FreeCell, solver de Klondike con cartas ocultas, etc. |
-| 38  | "Ganable" = ganable conociendo las cartas boca abajo (thoughtful).                                             | Exigir ganable sin ver las cartas (mucho más caro, criterio poco común).              |
-| 39  | "Solo manos ganables" apagado por defecto.                                                                     | Encendido por defecto.                                                                |
-| 40  | Las manos verificadas en el momento tienden a ser las que el solver resuelve rápido (más fáciles).             | Presupuesto mayor por semilla (esperas más largas).                                   |
-| 41  | Spider 2 palos: lista de semillas pre-verificadas; Spider 4 palos: sin verificación, con un aviso en Opciones. | Esperar más (decenas de segundos por mano); mejorar el solver de Spider (pendiente).  |
-| 42  | Si en 6 s no aparece una mano verificada, se reparte una aleatoria marcada como no verificada.                 | Seguir buscando sin límite; mostrar un error.                                         |
-| 43  | Mientras se busca, la partida actual sigue jugable.                                                            | Bloquear la mesa con un indicador de carga.                                           |
+| #   | Decisión                                                                                                                                                                                          | Alternativas                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 37  | Un solver genérico (best-first + podas por variante) en lugar de uno distinto por juego.                                                                                                          | Solvers especializados: A* para FreeCell, solver de Klondike con cartas ocultas, etc. |
+| 38  | "Ganable" = ganable conociendo las cartas boca abajo (thoughtful).                                                                                                                                | Exigir ganable sin ver las cartas (mucho más caro, criterio poco común).              |
+| 39  | "Solo manos ganables" apagado por defecto.                                                                                                                                                        | Encendido por defecto.                                                                |
+| 40  | Las manos verificadas en el momento tienden a ser las que el solver resuelve rápido (más fáciles).                                                                                                | Presupuesto mayor por semilla (esperas más largas).                                   |
+| 41  | Spider 2 palos: lista de semillas pre-verificadas; Spider 4 palos: sin verificación, con un aviso en Opciones.                                                                                    | Esperar más (decenas de segundos por mano); mejorar el solver de Spider (pendiente).  |
+| 42  | Si en 6 s no aparece una mano verificada, se reparte una aleatoria marcada como no verificada.                                                                                                    | Seguir buscando sin límite; mostrar un error.                                         |
+| 43  | Mientras se busca, la partida actual sigue jugable.                                                                                                                                               | Bloquear la mesa con un indicador de carga.                                           |
+| 43b | (Confirmado por el usuario) El modo se llama "Modo práctica": es un tutorial, el juego normal es aleatorio y puede tocar una mano imposible. Las partidas verificadas llevan estadísticas aparte. | Mezclar las estadísticas; llamarlo "solo manos ganables".                             |
 
 ## Fase 9 (pulido y despliegue)
 
