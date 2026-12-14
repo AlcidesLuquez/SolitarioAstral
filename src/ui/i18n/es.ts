@@ -1,6 +1,6 @@
 /** Textos de la UI en español. Es la referencia: `ru.ts` tiene que tener las mismas claves. */
 export const es = {
-  appTitle: 'Solitario',
+  appTitle: 'Cartas con Diana',
   'variant.klondike': 'Klondike',
   'variant.spider': 'Spider',
   'variant.freecell': 'FreeCell',

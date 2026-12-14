@@ -1,7 +1,32 @@
-node_modules
-dist
-coverage
+# Dependencias y salidas de build
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Logs
 *.log
-.DS_Store
+npm-debug.log*
+
+# Secretos y configuración local: nunca al repo público
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.p12
+
+# Configuración personal de herramientas (Claude Code, editores)
+.claude/
+CLAUDE.local.md
+.idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini

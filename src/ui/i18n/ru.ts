@@ -2,7 +2,7 @@ import type { MessageKey, PluralKey } from './es';
 
 /** Textos de la UI en ruso. El tipo obliga a tener exactamente las mismas claves que `es`. */
 export const ru: Readonly<Record<MessageKey, string>> = {
-  appTitle: 'Пасьянс',
+  appTitle: 'Карты с Дианой',
   'variant.klondike': 'Косынка',
   'variant.spider': 'Паук',
   'variant.freecell': 'Свободная ячейка',

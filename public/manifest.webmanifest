@@ -1,6 +1,6 @@
 {
-  "name": "Solitario",
-  "short_name": "Solitario",
+  "name": "Cartas con Diana",
+  "short_name": "Cartas con Diana",
   "description": "Klondike, Spider y FreeCell. Sin anuncios, sin conexión.",
   "lang": "es",
   "start_url": "./",

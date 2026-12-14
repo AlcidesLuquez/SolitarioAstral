@@ -1,0 +1,299 @@
+# Desarrollo
+
+Documentación técnica de Cartas con Diana: comandos, arquitectura, motor, solver, PWA y
+despliegue. La presentación del proyecto está en el [README](../README.md) y las decisiones de
+diseño, con sus alternativas, en [DECISIONES.md](./DECISIONES.md).
+
+## Requisitos
+
+- Node.js 20 o superior (probado con Node 22).
+
+## Comandos
+
+```sh
+npm install        # instalar dependencias de desarrollo
+npm run dev        # servidor de desarrollo (también accesible desde la red local, p. ej. el iPhone)
+npm run build      # typecheck + bundle de producción en dist/
+npm run preview    # servir dist/ localmente
+npm run test       # tests unitarios (Vitest), una pasada
+npm run test:watch # tests en modo watch
+npm run lint       # ESLint + verificación de formato con Prettier
+npm run format     # formatear todo con Prettier
+npm run typecheck  # TypeScript sin emitir
+npm run check      # lint + typecheck + test (gate de cada fase)
+```
+
+**Catálogo visual**: `npm run dev` y abrir `/catalog.html`. Muestra las 52 cartas y el reverso en
+tamaño grande y en tamaño Spider, mesas de ejemplo al ancho real de la pantalla y las pilas
+vacías, con selector español/ruso.
+
+Para probar en el iPhone durante el desarrollo: `npm run dev`, y abrir en Safari la URL "Network"
+que imprime Vite (el iPhone tiene que estar en la misma red Wi-Fi).
+
+## Estructura
+
+```
+src/engine/core       tipos, RNG con semilla, mazo, historial, registro de variantes
+src/engine/variants   reglas y layout de cada variante (klondike, spider, freecell)
+src/design            design tokens y componentes SVG de cartas
+src/ui                renderer, interacción y controles
+src/pwa               manifest, service worker y persistencia
+tests/                tests del motor, espejando src/engine
+```
+
+## Idiomas
+
+Toda la app tiene que estar en **español** y en **ruso**. Para eso, el motor no contiene textos
+para el usuario: los errores y estados se devuelven como códigos (`illegal-move`,
+`invalid-value`…) y la UI los traduce con diccionarios tipados (llegan en la Fase 4). El idioma se detecta del
+dispositivo (español por defecto) y se puede cambiar a mano. En ruso, los índices de las cartas
+son Т/В/Д/К en lugar de A/J/Q/K.
+
+## Motor (`src/engine/core`)
+
+- **Semillas**: 10 símbolos en base32 de Crockford (50 bits), mostradas como `ABCDE-FGHJK`. Al
+  tipearlas no importan las mayúsculas ni los guiones, e `I`/`L`→`1` y `O`→`0`. La UI genera los
+  bytes con `crypto.getRandomValues` y el motor los convierte con `seedFromBytes`.
+- **PRNG**: sfc32, con el estado inicial derivado de la semilla con el hash cyrb128. Un test fija
+  un vector de referencia calculado con una implementación independiente: si cambia el
+  algoritmo, las semillas viejas dejarían de reproducir las mismas manos.
+- **Mezcla**: Fisher-Yates con enteros sin sesgo (muestreo por rechazo, no
+  `Math.floor(rng() * n)`). Hay tests chi-cuadrado de uniformidad.
+- **Misma semilla + misma variante + mismas opciones = mismo reparto.**
+- **Historial**: estados inmutables con deshacer/rehacer sin límite. Un move nuevo descarta la
+  rama de rehacer.
+- **Variantes**: cada una implementa `VariantRules<TOptions, TMove>` y se registra con
+  `createRegistry`. `play()` valida el move y lo registra en el historial; un move ilegal no
+  cambia nada.
+- **Notación para tests**: `AH`, `10S`/`TS`, `#7C` (boca abajo), `KH.1` (segunda copia).
+
+## Variantes
+
+### Klondike (`src/engine/variants/klondike`)
+
+- **Opciones**: `{ draw: 1 | 3, redeals: number | 'unlimited' }`. Por defecto se roba de a 1 con
+  redeals ilimitados; los redeals numéricos van de 0 a 99.
+- **Moves**:
+  - `draw`: roba del stock. De a 3, la última robada queda arriba.
+  - `recycle`: vuelve el waste al stock y consume un redeal.
+  - `move { from, to, count }`: mueve cartas entre waste, fundaciones y tableau.
+- **Reglas**:
+  - En el tableau se construye descendente, alternando color.
+  - Solo un Rey, o una escalera que empieza en Rey, va a una columna vacía.
+  - Cualquier As abre una fundación vacía.
+  - Se puede bajar una carta de la fundación al tableau.
+  - La carta boca abajo que queda destapada se da vuelta sola, en el mismo move: deshacer la
+    vuelve a tapar.
+- **El reparto no depende de las opciones**: la misma semilla da la misma mano con robo de a 1 o
+  de a 3.
+- **`autoMoves` conservador**: una carta sube sola solo si es As o 2, o si las dos fundaciones del
+  color opuesto ya tienen el rango anterior. Así nunca se lleva una carta que haga falta en el
+  tableau.
+
+## Sistema visual (`src/design`)
+
+- **Design tokens** en `tokens.css`: colores, radios, sombras, tipografía, duraciones, umbral de
+  detalle y franjas de solapado. `tests/design/contrast.test.ts` verifica el contraste WCAG de los
+  pares críticos.
+- **Sprite SVG único** (`sprite.ts`): palos, orla, emblemas de Ases, atributos de figuras, 12
+  constelaciones, reverso y runas, como `<symbol>`. Cada carta solo arma `<use>` y texto real.
+- **Dos niveles de detalle**: completo (orla, pips, medallones) y compacto (índice grande +
+  símbolo). Por debajo de `--card-compact-below` (64px) se usa el compacto.
+- **Franja de índice**: al solapar cartas boca arriba tiene que quedar visible al menos
+  `--card-index-strip-*` del alto, para que se lean el valor, el palo y los descendentes (Q, J, Д).
+- **Palos**: Agua = corazones, formado por dos hojas; Tierra = diamantes, un cristal; Fuego =
+  tréboles, un trébol con brasas; Aire = picas, una pluma. Rojos en cobre, negros en índigo: se
+  distinguen por color, luminosidad y forma.
+- **Figuras**: medallones con la constelación del signo. J = rama y báculo (Explorador), Q =
+  tiara lunar (Oráculo), K = corona de astas (Rey del bosque).
+- **Fuentes OFL autoalojadas** con subconjuntos latino y cirílico: Cormorant (títulos) y Fira Sans
+  Condensed (índices y UI). Licencias en `src/design/fonts`.
+
+### FreeCell (`src/engine/variants/freecell`)
+
+- **Opciones**: `{ freeCells: 0..4 }`, por defecto 4. Más de 4 no entran en la fila superior
+  junto a las fundaciones.
+- **Reparto**: 8 columnas boca arriba; las 4 primeras con 7 cartas y las 4 últimas con 6.
+- **Reglas**:
+  - En las columnas se construye alternando color; cualquier carta va a una columna vacía.
+  - Cada celda guarda una sola carta.
+  - No se bajan cartas de la fundación.
+- **Supermove**: `(celdas libres + 1) × 2^(columnas vacías)`. Si el destino es una columna vacía,
+  esa columna no cuenta.
+- **`autoMoves`**: misma regla conservadora que Klondike (`variants/shared/foundation.ts`).
+
+### Spider (`src/engine/variants/spider`)
+
+- **Opciones**: `{ suits: 1 | 2 | 4, allowDealWithEmpty: boolean }`, por defecto 1 palo y sin
+  repartir con columnas vacías. Siempre 104 cartas: 1 palo = picas; 2 palos = picas y corazones.
+- **Reparto**: 10 columnas (4 de 6 y 6 de 5, solo la última boca arriba) y 50 cartas en el mazo.
+- **Reglas**:
+  - Se construye descendente sin importar el palo.
+  - Solo se mueve en bloque una escalera del mismo palo.
+  - Tocar el mazo reparte una carta a cada columna.
+  - Una escalera K→A del mismo palo se retira sola a la fundación, también al repartir.
+- **Desempate al tocar**: entre columnas se prefiere la del mismo palo.
+
+## Interfaz (`src/ui`)
+
+- **Renderer genérico** (`board.ts` + `geometry.ts`): dibuja las pilas del `LayoutDescriptor`
+  sin saber qué variante es.
+  - El ancho de carta se ajusta al ancho y al alto de la pantalla, y define el nivel de detalle.
+  - Las cartas son elementos persistentes que se mueven con animaciones FLIP (Web Animations
+    API, solo `transform`).
+- **Sesión** (`session.ts`, sin DOM y con tests): traduce toques y arrastres a moves mediante
+  `describeMove` de la variante.
+  - Al tocar, la carta va al mejor destino: fundación, columna con cartas, celda, columna vacía.
+  - Después de cada move suben solas las cartas seguras (se puede apagar).
+  - Deshacer revierte el move junto con sus subidas automáticas.
+- **Interacción**: Pointer Events. Al tocar se resaltan los destinos legales. Un arrastre a un
+  lugar ilegal vuelve con rebote; una carta sin destino se sacude. No hay modales de error.
+- **Controles**: Nueva, Deshacer, Rehacer y Opciones. Van abajo en vertical y al costado en
+  horizontal. En Opciones están la variante, las opciones de juego, las subidas automáticas, la
+  semilla (copiar o ingresar) y el idioma.
+- **Idioma**: se detecta del dispositivo (ruso si está entre sus idiomas; si no, español) y se
+  cambia en Opciones. Los textos están en `src/ui/i18n`, tipados.
+- **iOS**: `100dvh`, `safe-area-inset`, sin zoom por doble toque, sin rebote ni callout,
+  objetivos táctiles de 44px y campos de 16px.
+
+### Teclado
+
+| Tecla                         | Acción                                                     |
+| ----------------------------- | ---------------------------------------------------------- |
+| Flechas                       | Mover el cursor (dentro de una columna, carta por carta)   |
+| Enter                         | Jugar la carta señalada, como un toque (en el mazo, robar) |
+| Espacio                       | Levantar cartas; con cartas levantadas, soltarlas          |
+| Esc                           | Cancelar (o esconder el cursor)                            |
+| H                             | Pista                                                      |
+| Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y | Deshacer / rehacer                                         |
+
+La navegación es pura (`src/ui/keyboard-nav.ts`, con tests); `keyboard.ts` la conecta. El
+cursor se anuncia por una región `aria-live` para lectores de pantalla.
+
+### Ayudas y preferencias
+
+- **Pista** (barra de controles):
+  - Le pide al solver, en el worker y con un límite de 1,5 s, el primer move de una solución
+    desde la posición actual.
+  - Resalta las cartas y el destino. Si es robar o repartir, resalta el mazo.
+  - Si no encuentra una solución, sugiere el move que deja la mejor posición y lo avisa.
+  - Si no hay moves legales, avisa "No quedan movimientos".
+- **Completar**: aparece cuando todo está boca arriba, el mazo vacío y cada columna en orden
+  descendente. Sube todas las cartas animadas; se deshace de una vez.
+- **Preferencias en Opciones**, todas guardadas:
+  - Mostrar reloj (apagado por defecto).
+  - Índices grandes: nivel compacto en todas las cartas, para leer mejor.
+  - Sonidos: síntesis suave con Web Audio, sin archivos. Apagado por defecto.
+- **Victoria**: constelación de cartas, movimientos, tiempo, racha y partidas ganadas. Los
+  botones son "Nueva partida" y "Ver la mesa".
+
+## Solver y modo práctica
+
+El juego normal reparte manos aleatorias puras: como con un mazo real, algunas no tienen
+solución. El **modo práctica** (apagado por defecto, en Opciones) es para aprender: reparte solo
+manos que el solver verificó como ganables, y sus estadísticas se llevan aparte.
+
+- **Motor** (`src/engine/solver`, puro):
+  - Búsqueda best-first con estados ya vistos descartados por una clave canónica: columnas,
+    celdas y fundaciones equivalentes se ordenan.
+  - Heurística: cartas en la fundación, cartas tapadas, lugares libres, cartas bien apoyadas y
+    qué tan tapada está la próxima carta de cada fundación.
+  - No mide tiempo: avanza con `step(n)` y tiene un límite de nodos.
+  - El solver ve las cartas boca abajo: "ganable" significa ganable conociendo todas las cartas,
+    que es el criterio habitual.
+- **Sucesores por variante** (`successors.ts`):
+  - Podas clásicas: no mover una escalera que ya está bien apoyada, ni una columna entera a una
+    vacía.
+  - En Klondike, el mazo se comprime en macro-moves: robar hasta que una carta quede arriba y
+    jugarla.
+- **Cómo se verifica cada variante** (`plan.ts`):
+
+  | Variante       | Verificación                                            | Presupuesto              |
+  | -------------- | ------------------------------------------------------- | ------------------------ |
+  | FreeCell       | búsqueda en el momento                                  | 20.000 nodos por semilla |
+  | Klondike       | búsqueda en el momento                                  | 4.000 nodos por semilla  |
+  | Spider 1 palo  | búsqueda en el momento                                  | 20.000 nodos por semilla |
+  | Spider 2 palos | lista de semillas pre-verificadas (`verified-seeds.ts`) | —                        |
+  | Spider 4 palos | no se verifica (el solver no las resuelve a tiempo)     | —                        |
+
+- **UI**:
+  - `src/ui/solver.worker.ts` corre las búsquedas fuera del hilo de la interfaz, con un límite
+    de 6 s.
+  - Mientras busca, la mesa sigue jugable y la barra dice "Buscando mano de práctica…".
+  - Una mano verificada muestra "✦ práctica" en la barra. En Opciones se lee "Mano de práctica:
+    verificada, tiene solución" o "Mano aleatoria pura (sin verificar)".
+  - Si no se encuentra a tiempo, se reparte una mano aleatoria marcada como no verificada.
+- **Semillas de Spider 2 palos**: se regeneran con
+  `FIND_SEEDS=80 npx vitest run find-winnable-seeds`, que tarda varios minutos. La salida se
+  pega en `verified-seeds.ts`.
+
+## PWA y persistencia (`src/pwa`)
+
+- **Instalación**: `manifest.webmanifest` (standalone) e íconos en `public/icons`. El ícono
+  sale del emblema del dorso de las cartas.
+  - `icon.svg` es la fuente del ícono normal; `src/design/icons/icon-maskable.svg`, la del
+    maskable.
+  - Los PNG se generan con Chrome headless (ver "Regenerar íconos").
+- **Offline**: `src/pwa/sw.ts` precachea todo el build (HTML, JS, CSS, fuentes, íconos) y sirve
+  cache-first.
+  - El plugin `precacheManifest` de `vite.config.ts` inyecta la lista de archivos y una
+    versión (hash de los nombres). Cada build nuevo reemplaza la caché vieja.
+  - Los archivos de `public/` se listan a mano en `PUBLIC_FILES`.
+  - El service worker solo se registra en el build, no en `npm run dev`.
+- **Partida guardada**: se guarda variante, semilla, opciones y el registro de moves (con la
+  posición de deshacer), no los estados.
+  - Al abrir, se reparte con la semilla y se reaplican los moves validando cada uno. Si alguno
+    no es legal (guardado corrupto o reglas cambiadas), se empieza una partida nueva.
+- **Almacenamiento**: localStorage con prefijo versionado `solitario:v1:` y todo dentro de
+  try/catch (modo privado o cuota llena no rompen el juego).
+  - Claves: `game`, `settings` (idioma elegido, subida automática, última variante y sus
+    opciones) y `stats`.
+- **Estadísticas**: por variante y combinación de opciones.
+  - Una partida cuenta como jugada desde el primer move.
+  - Empezar otra sin ganar corta la racha.
+  - El tiempo corre desde el primer move y se pausa con la app en segundo plano.
+
+### Pantalla de inicio de iOS
+
+`src/design/splash/splash.html` ("Cartas con Diana ♥" / «Карты с Дианой ♥») se renderiza con
+`node scripts/render-splash.js` en `public/splash/`: 12 tamaños de iPhone, vertical y
+horizontal. El script imprime las etiquetas `<link rel="apple-touch-startup-image">` que van en
+`index.html`. Si sale un iPhone con otra pantalla, se agrega a `DEVICES` y se vuelve a correr.
+Las imágenes no se precachean: iOS las pide al instalar.
+
+### Regenerar íconos
+
+Abrir cada SVG en Chrome headless con
+`chrome --headless=new --window-size=N,N --screenshot=salida.png pagina.html`, donde la página
+contiene solo `<img src="icon.svg" width=N height=N>`. Tamaños: 180 (apple-touch-icon), 192, 512
+y maskable 512.
+
+## Despliegue (GitHub Pages)
+
+`.github/workflows/deploy.yml` corre `npm run check` y `npm run build` en cada push y pull
+request. En `main` publica `dist/` en GitHub Pages; las actions están fijadas por SHA.
+
+Para activarlo:
+
+1. Subir el repo a GitHub.
+2. En **Settings → Pages → Source**, elegir **GitHub Actions**.
+
+El build usa rutas relativas (`base: './'`), así que funciona en `usuario.github.io/repo/` sin
+configurar nada más.
+
+### Instalar en el iPhone
+
+1. Abrir la URL de Pages en Safari.
+2. Tocar Compartir → **Agregar a pantalla de inicio**.
+3. Abrir la app desde el ícono una vez con conexión. Desde ahí funciona sin red.
+
+## Decisiones de tooling
+
+- **TypeScript estricto**: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
+  `verbatimModuleSyntax` y chequeos de código no usado.
+- **Motor puro, verificado por lint**: dentro de `src/engine` ESLint prohíbe `Math.random`,
+  `Date`, `window`, `document`, `crypto`, timers y almacenamiento, e impide importar de `ui`,
+  `design` o `pwa`. El azar y el tiempo entran como parámetros.
+- **Vite con `base: './'`**: el build usa rutas relativas y funciona en un subpath de GitHub Pages.
+- **Sin dependencias de runtime.** Las de desarrollo son Vite, TypeScript, Vitest, ESLint
+  (`eslint`, `@eslint/js`, `typescript-eslint`, `globals`) y Prettier.
