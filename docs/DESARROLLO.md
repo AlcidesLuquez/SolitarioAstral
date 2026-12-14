@@ -138,27 +138,35 @@ son Т/В/Д/К en lugar de A/J/Q/K.
 
 - **Registro** (`progress`): las últimas 30 partidas ganadas o abandonadas, con juego, opciones,
   semilla, práctica, movimientos, tiempo, deshacer, pistas y día local (`AAAA-MM-DD`).
-- **Logros**: un catálogo de funciones puras agrupadas en cuatro constelaciones (Semilla, Raíz,
-  Rama y Luna). `evaluateAchievements` recibe la partida recién terminada, las estadísticas y el
-  registro, y devuelve los logros nuevos.
+- **Logros**: un catálogo de 32 funciones puras agrupadas en cinco constelaciones (Corazón de
+  Diana, Semilla, Raíz, Rama y Luna). `evaluateAchievements` recibe la partida recién terminada,
+  las estadísticas, el registro y los deshacer y pistas de la partida en curso, y devuelve los
+  logros nuevos.
+  - **El Corazón de Diana** es la primera y la más fácil: primera partida, primera victoria, 5
+    partidas, 3 victorias, 15 minutos, un deshacer, una pista y dos juegos distintos. Un test
+    verifica que se complete con una primera hora de juego normal antes que cualquier otra.
+    Completa, se enciende en el rosa del corazón de la portada.
+  - Se evalúan también después de cada jugada, deshacer y pista, así los del corazón se avisan
+    en el momento.
   - Los acumulativos (victorias, rachas, horas) se evalúan también al abrir la app, así cuenta
     lo jugado en la 1.x.
   - Los de destreza (sin deshacer, sin pistas, opciones difíciles) miran solo la partida ganada.
   - Los secretos no dicen cómo se consiguen hasta tenerlos (fase 2).
 - La partida guardada lleva la cuenta de deshacer y pistas, así no se pierde al retomarla.
 - Los textos están en `src/ui/i18n/achievements.ts`; un test exige los dos idiomas.
-- **Cielo de logros** (`src/ui/sky.ts`): cada constelación tiene una forma original (semilla,
-  raíces, rama y luna creciente) con una estrella por logro.
-  - Desde la portada, «Logros» muestra las cuatro constelaciones: estrellas encendidas o
+- **Cielo de logros** (`src/ui/sky.ts`): cada constelación tiene una forma original (un
+  corazón, una semilla, raíces, una rama y una luna creciente) con una estrella por logro.
+  - Desde la portada, «Logros» muestra las cinco constelaciones: estrellas encendidas o
     apagadas, líneas entre las encendidas y la constelación completa resaltada.
   - Tocar una estrella (o Enter con teclado) dice qué logro es y cuándo se consiguió. Los
     secretos se ven como «Logro secreto» hasta tenerlos.
   - Al completar una constelación, se dibuja sobre la mesa unos segundos (con la victoria, o al
     cerrar la portada si se completó con el progreso guardado).
-- **Cielo vivo** (`skyBackdrop` en `sky.ts`): las cuatro constelaciones están escondidas en el
-  fondo de la mesa y de la portada, una en cada esquina. Sin logros, sus estrellas se ven como
+- **Cielo vivo** (`skyBackdrop` en `sky.ts`): las cinco constelaciones están escondidas en el
+  fondo de la mesa y de la portada (el corazón arriba a la izquierda). Sin logros, sus estrellas se ven como
   las demás del mosaico y no hay líneas. Cada logro enciende su estrella (titila suave) y dos
-  vecinas encendidas se unen; una constelación completa se vuelve dorada. El mosaico
+  vecinas encendidas se unen; una constelación completa se vuelve dorada (el
+  corazón, rosa). El mosaico
   `table-sky.svg` ya no trae líneas fijas.
 - El plan completo de la 2.0 está en [PLAN-V2.md](PLAN-V2.md).
 

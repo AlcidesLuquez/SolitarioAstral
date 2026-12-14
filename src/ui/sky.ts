@@ -18,20 +18,41 @@ export const SKY_WIDTH = 100;
 export const SKY_HEIGHT = 64;
 
 export const SHAPES: Readonly<Record<ConstellationId, ConstellationShape>> = {
-  // Semilla abajo, tallo y tres hojas.
+  // Un corazón (por Diana): ocho estrellas en el contorno.
+  heart: {
+    stars: [
+      [50, 58],
+      [30, 42],
+      [19, 25],
+      [32, 9],
+      [50, 21],
+      [68, 9],
+      [81, 25],
+      [70, 42],
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 7],
+      [7, 0],
+    ],
+  },
+  // Semilla abajo, tallo y dos hojas.
   seed: {
     stars: [
-      [50, 56],
-      [50, 38],
-      [32, 26],
-      [68, 22],
-      [50, 10],
+      [50, 58],
+      [50, 36],
+      [30, 18],
+      [70, 14],
     ],
     edges: [
       [0, 1],
       [1, 2],
       [1, 3],
-      [1, 4],
     ],
   },
   // Raíces que se abren hacia abajo.
@@ -116,6 +137,7 @@ export function constellationSvg(
   const shape = SHAPES[progress.id];
   const svg = svgEl('svg', {
     class: progress.complete ? 'sky is-complete' : 'sky',
+    'data-constellation': progress.id,
     viewBox: `0 0 ${String(SKY_WIDTH)} ${String(SKY_HEIGHT)}`,
   });
   const lit = progress.achievements.map((a) => a.id in unlocked);
@@ -181,7 +203,8 @@ export function constellationSvg(
  * dos vecinas encendidas se unen con una línea. Así el cielo se va "llenando" con el progreso.
  */
 const BACKDROP_PLACES: Readonly<Record<ConstellationId, Readonly<Record<string, string>>>> = {
-  seed: { left: '3%', top: '7%' },
+  heart: { left: '3%', top: '7%' },
+  seed: { left: '4%', top: '42%' },
   moon: { right: '3%', top: '9%' },
   branch: { left: '2%', bottom: '7%' },
   root: { right: '3%', bottom: '9%' },
@@ -199,6 +222,7 @@ export function skyBackdrop(
     const shape = SHAPES[progress.id];
     const place = document.createElement('div');
     place.className = progress.complete ? 'sky-backdrop__place is-complete' : 'sky-backdrop__place';
+    place.dataset['constellation'] = progress.id;
     for (const [side, value] of Object.entries(BACKDROP_PLACES[progress.id])) {
       place.style.setProperty(side, value);
     }

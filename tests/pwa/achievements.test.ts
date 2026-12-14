@@ -11,6 +11,7 @@ import type { GameRecord } from '../../src/pwa/progress';
 import {
   addPlayTime,
   EMPTY_STATS,
+  recordLoss,
   recordPlayed,
   recordWin,
   statsKey,
@@ -41,6 +42,7 @@ const ctx = (over: Partial<AchievementContext> = {}): AchievementContext => ({
   record: null,
   stats: {},
   journal: [],
+  live: null,
   ...over,
 });
 
@@ -149,5 +151,35 @@ describe('constelaciones', () => {
     expect(completedBy([first], all)).toEqual(['seed']);
     // Completa de antes: los logros nuevos de otra constelación no la "vuelven a completar".
     expect(completedBy(['wins-10'], { ...all, 'wins-10': '2026-12-14' })).toEqual([]);
+  });
+});
+
+describe('El Corazón de Diana', () => {
+  const heart = ACHIEVEMENTS.filter((a) => a.constellation === 'heart').map((a) => a.id);
+
+  it('es la primera constelación', () => {
+    expect(CONSTELLATIONS[0]).toBe('heart');
+  });
+
+  it('se completa con una primera hora de juego normal', () => {
+    // 5 partidas en dos juegos, 3 ganadas, 20 minutos, una pista y un deshacer.
+    const klondike = recordLoss(recordPlayed(wins(3)));
+    const stats: StatsTable = {
+      [statsKey('klondike', { draw: 1 })]: addPlayTime(recordPlayed(klondike), 15 * 60_000),
+      [statsKey('spider', { suits: 1 })]: addPlayTime(recordPlayed(EMPTY_STATS), 5 * 60_000),
+    };
+    const got = evaluate(ctx({ stats, live: { undos: 1, hints: 1 } }));
+    expect(got).toEqual(expect.arrayContaining(heart));
+    // Y para entonces ninguna otra constelación está completa.
+    const unlocked = Object.fromEntries(got.map((id) => [id, '2026-12-14']));
+    const done = constellationProgress(unlocked).filter((c) => c.complete);
+    expect(done.map((c) => c.id)).toEqual(['heart']);
+  });
+
+  it('deshacer y pistas cuentan en la partida en curso o en el registro', () => {
+    expect(evaluate(ctx({ live: { undos: 1, hints: 0 } }))).toContain('heart-undo');
+    expect(evaluate(ctx({ live: { undos: 0, hints: 1 } }))).toContain('heart-hint');
+    expect(evaluate(ctx({ journal: [record({ won: false, hints: 2 })] }))).toContain('heart-hint');
+    expect(evaluate(ctx({ live: { undos: 0, hints: 0 } }))).not.toContain('heart-undo');
   });
 });

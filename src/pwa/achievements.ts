@@ -8,7 +8,11 @@ import type { StatsTable } from './stats';
 import { isRecord } from './storage';
 
 /** Constelaciones: el orden es el del cielo de la portada. */
-export const CONSTELLATIONS = ['seed', 'root', 'branch', 'moon'] as const;
+/**
+ * Constelaciones: el orden es el del cielo. El Corazón (de Diana) es la primera y la más fácil:
+ * está pensada para completarse jugando normal, antes que las demás.
+ */
+export const CONSTELLATIONS = ['heart', 'seed', 'root', 'branch', 'moon'] as const;
 export type ConstellationId = (typeof CONSTELLATIONS)[number];
 
 export interface AchievementContext {
@@ -16,6 +20,8 @@ export interface AchievementContext {
   readonly record: GameRecord | null;
   readonly stats: StatsTable;
   readonly journal: readonly GameRecord[];
+  /** Deshacer y pistas de la partida en curso (para avisar en el momento, sin esperar al final). */
+  readonly live: { readonly undos: number; readonly hints: number } | null;
 }
 
 export interface Achievement {
@@ -62,13 +68,62 @@ function wonIn(variant: string): (ctx: AchievementContext) => boolean {
 }
 
 export const ACHIEVEMENTS: readonly Achievement[] = [
-  // La semilla: primeros pasos.
+  // El Corazón de Diana: los primeros pasos, todos al alcance en la primera hora de juego.
+  {
+    id: 'heart-hello',
+    constellation: 'heart',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'played') >= 1,
+  },
   {
     id: 'first-win',
-    constellation: 'seed',
+    constellation: 'heart',
     secret: false,
     check: ({ stats }) => sumStats(stats, 'won') > 0,
   },
+  {
+    id: 'heart-games-5',
+    constellation: 'heart',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'played') >= 5,
+  },
+  {
+    id: 'heart-wins-3',
+    constellation: 'heart',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'won') >= 3,
+  },
+  {
+    id: 'heart-time-15',
+    constellation: 'heart',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'playTimeMs') >= 15 * 60_000,
+  },
+  {
+    id: 'heart-undo',
+    constellation: 'heart',
+    secret: false,
+    check: ({ record, live, journal }) =>
+      (live?.undos ?? 0) > 0 || (record?.undos ?? 0) > 0 || journal.some((r) => r.undos > 0),
+  },
+  {
+    id: 'heart-hint',
+    constellation: 'heart',
+    secret: false,
+    check: ({ record, live, journal }) =>
+      (live?.hints ?? 0) > 0 || (record?.hints ?? 0) > 0 || journal.some((r) => r.hints > 0),
+  },
+  {
+    id: 'heart-two-games',
+    constellation: 'heart',
+    secret: false,
+    check: ({ stats }) =>
+      ['klondike', 'spider', 'freecell'].filter(
+        (variant) => sumStats(stats, 'played', { variant }) > 0,
+      ).length >= 2,
+  },
+
+  // La semilla: la primera victoria en cada juego.
   { id: 'first-klondike', constellation: 'seed', secret: false, check: wonIn('klondike') },
   { id: 'first-spider', constellation: 'seed', secret: false, check: wonIn('spider') },
   { id: 'first-freecell', constellation: 'seed', secret: false, check: wonIn('freecell') },

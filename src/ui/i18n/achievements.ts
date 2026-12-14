@@ -19,13 +19,21 @@ export interface AchievementTexts {
 export const ACHIEVEMENT_TEXT: Readonly<Record<Locale, AchievementTexts>> = {
   es: {
     constellations: {
+      heart: 'El Corazón de Diana',
       seed: 'La Semilla',
       root: 'La Raíz',
       branch: 'La Rama',
       moon: 'La Luna',
     },
     achievements: {
-      'first-win': { name: 'Primer brote', desc: 'Ganar una partida.' },
+      'heart-hello': { name: 'Primera carta', desc: 'Jugar la primera partida.' },
+      'first-win': { name: 'Primera victoria', desc: 'Ganar una partida.' },
+      'heart-games-5': { name: 'Cinco partidas', desc: 'Jugar 5 partidas.' },
+      'heart-wins-3': { name: 'Tres victorias', desc: 'Ganar 3 partidas.' },
+      'heart-time-15': { name: 'Un rato juntos', desc: 'Jugar 15 minutos en total.' },
+      'heart-undo': { name: 'Volver a intentar', desc: 'Deshacer una jugada.' },
+      'heart-hint': { name: 'Una ayudita', desc: 'Pedir una pista.' },
+      'heart-two-games': { name: 'Dos caminos', desc: 'Jugar dos juegos distintos.' },
       'first-klondike': { name: 'Klondike', desc: 'Ganar una partida de Klondike.' },
       'first-spider': { name: 'Spider', desc: 'Ganar una partida de Spider.' },
       'first-freecell': { name: 'FreeCell', desc: 'Ganar una partida de FreeCell.' },
@@ -57,13 +65,21 @@ export const ACHIEVEMENT_TEXT: Readonly<Record<Locale, AchievementTexts>> = {
   },
   ru: {
     constellations: {
+      heart: 'Сердце Дианы',
       seed: 'Семя',
       root: 'Корень',
       branch: 'Ветвь',
       moon: 'Луна',
     },
     achievements: {
-      'first-win': { name: 'Первый росток', desc: 'Выиграть партию.' },
+      'heart-hello': { name: 'Первая карта', desc: 'Сыграть первую партию.' },
+      'first-win': { name: 'Первая победа', desc: 'Выиграть партию.' },
+      'heart-games-5': { name: 'Пять партий', desc: 'Сыграть 5 партий.' },
+      'heart-wins-3': { name: 'Три победы', desc: 'Выиграть 3 партии.' },
+      'heart-time-15': { name: 'Немного вместе', desc: 'Сыграть в сумме 15 минут.' },
+      'heart-undo': { name: 'Ещё попытка', desc: 'Отменить ход.' },
+      'heart-hint': { name: 'Маленькая помощь', desc: 'Попросить подсказку.' },
+      'heart-two-games': { name: 'Две дороги', desc: 'Сыграть в две разные игры.' },
       'first-klondike': { name: 'Косынка', desc: 'Выиграть партию в «Косынку».' },
       'first-spider': { name: 'Паук', desc: 'Выиграть партию в «Паука».' },
       'first-freecell': { name: 'Свободная ячейка', desc: 'Выиграть партию в «Свободную ячейку».' },

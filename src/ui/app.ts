@@ -314,8 +314,10 @@ export class App {
 
   private undo(): void {
     const step = this.session.undo();
-    if (step) this.undos++;
+    if (!step) return;
+    this.undos++;
     this.step(step);
+    this.announceUnlocks(this.checkAchievements(null));
   }
 
   /* ---------------- Progreso y logros ---------------- */
@@ -323,7 +325,12 @@ export class App {
   /** Evalúa los logros, guarda los nuevos y los devuelve. */
   private checkAchievements(record: GameRecord | null): readonly string[] {
     const ids = evaluateAchievements(
-      { record, stats: this.stats, journal: this.progress.journal },
+      {
+        record,
+        stats: this.stats,
+        journal: this.progress.journal,
+        live: { undos: this.undos, hints: this.hints },
+      },
       this.progress.unlocked,
     );
     if (ids.length > 0) {
@@ -557,6 +564,7 @@ export class App {
         this.board.showHint(view.from, size - view.count, view.to);
       }
       this.hints++;
+      this.announceUnlocks(this.checkAchievements(null));
       if (!result.solved) this.showToast(this.tr.t('hintUnsure'));
     });
   }
@@ -641,6 +649,9 @@ export class App {
       const time = this.currentElapsed();
       this.updateStats((stats) => recordWin(stats, time, state.moveCount));
       this.recentUnlocks = this.finishGame(true);
+    } else {
+      // Logros que se cumplen jugando (primera partida, minutos jugados…): se avisan en el momento.
+      this.announceUnlocks(this.checkAchievements(null));
     }
     this.save();
   }

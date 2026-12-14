@@ -1072,3 +1072,21 @@ body {
     animation: none;
   }
 }
+
+/* El Corazón de Diana: completo, se enciende en el rosa del corazón de la portada. */
+.sky[data-constellation='heart'].is-complete .sky__star.is-lit .sky__shape,
+.sky-backdrop__place[data-constellation='heart'].is-complete .sky-backdrop__star.is-lit {
+  fill: var(--heart-on-night);
+  filter: drop-shadow(0 0 1.6px var(--heart-on-night));
+}
+.sky[data-constellation='heart'].is-complete .sky__line.is-lit,
+.sky-backdrop__place[data-constellation='heart'].is-complete .sky-backdrop__line {
+  stroke: var(--heart-on-night);
+}
+.cover__sky-card:has(.sky[data-constellation='heart'].is-complete) {
+  border-color: var(--heart-on-night);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--heart-on-night) 35%, transparent);
+}
+.cover__sky-card:has(.sky[data-constellation='heart'].is-complete) .cover__sky-name {
+  color: var(--heart-on-night);
+}
