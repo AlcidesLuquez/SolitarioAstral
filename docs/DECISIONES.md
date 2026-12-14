@@ -54,3 +54,17 @@ puede revertir: indicar cuál y se ajusta.
 | 25  | Al repartir, la carta de arriba del mazo va a la columna 0.                            | Al revés (columna 9 primero).                                                                         |
 | 26  | Al tocar, entre dos columnas posibles se prefiere la del mismo palo.                   | Primera columna desde la izquierda.                                                                   |
 | 27  | Spider sin opción de "4 palos con mazo de 2 colores" ni puntaje.                       | Puntaje clásico (500 − moves + 100 por escalera).                                                     |
+
+## Fase 7 (PWA y persistencia)
+
+| #   | Decisión                                                                                       | Alternativas                                                     |
+| --- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 28  | Service worker propio (unas 60 líneas) y un plugin de Vite chico, sin dependencias.            | `vite-plugin-pwa` / Workbox (dependencias de build más pesadas). |
+| 29  | Cache-first para todo; la versión nueva se activa sola (`skipWaiting`) en la próxima apertura. | Avisar "hay una versión nueva, recargar".                        |
+| 30  | Guardar el registro de moves y reconstruir, no los estados completos.                          | Guardar el estado actual (sin deshacer después de reabrir).      |
+| 31  | Si el guardado es inválido, se descarta en silencio y se reparte una mano nueva.               | Avisar al jugador.                                               |
+| 32  | Estadísticas por variante y combinación de opciones (Klondike de a 1 y de a 3 van separadas).  | Solo por variante.                                               |
+| 33  | Una partida cuenta como jugada desde el primer move; empezar otra sin ganar corta la racha.    | Contar al repartir.                                              |
+| 34  | Ganar, deshacer y volver a ganar cuenta una sola victoria.                                     | —                                                                |
+| 35  | Ícono: el emblema rúnico del dorso, dorado sobre la noche.                                     | Una carta o un As.                                               |
+| 36  | El catálogo (`/catalog.html`) no se precachea: es una herramienta de diseño.                   | Precachearlo también.                                            |

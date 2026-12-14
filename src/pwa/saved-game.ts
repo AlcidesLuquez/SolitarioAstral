@@ -1,0 +1,39 @@
+import { isRecord } from './storage';
+
+/** Partida en curso guardada: se reconstruye repartiendo con la semilla y reaplicando moves. */
+export interface SavedGame {
+  readonly variant: string;
+  readonly seed: string;
+  readonly options: unknown;
+  readonly moves: readonly { readonly move: unknown; readonly auto: boolean }[];
+  readonly cursor: number;
+  /** Tiempo de juego acumulado, en milisegundos. */
+  readonly elapsedMs: number;
+  /** La partida ya sumó a "jugadas" en las estadísticas. */
+  readonly counted: boolean;
+  /** La victoria ya se registró (deshacer y volver a ganar no cuenta dos veces). */
+  readonly recordedWin: boolean;
+}
+
+/** Valida la forma de un guardado leído de almacenamiento; null si no sirve. */
+export function parseSavedGame(value: unknown): SavedGame | null {
+  if (!isRecord(value)) return null;
+  const { variant, seed, options, moves, cursor, elapsedMs, counted, recordedWin } = value;
+  if (typeof variant !== 'string' || typeof seed !== 'string') return null;
+  if (!Array.isArray(moves) || typeof cursor !== 'number') return null;
+  const parsedMoves: SavedGame['moves'][number][] = [];
+  for (const entry of moves) {
+    if (!isRecord(entry) || typeof entry['auto'] !== 'boolean') return null;
+    parsedMoves.push({ move: entry['move'], auto: entry['auto'] });
+  }
+  return {
+    variant,
+    seed,
+    options,
+    moves: parsedMoves,
+    cursor,
+    elapsedMs: typeof elapsedMs === 'number' && elapsedMs >= 0 ? elapsedMs : 0,
+    counted: counted === true,
+    recordedWin: recordedWin === true,
+  };
+}

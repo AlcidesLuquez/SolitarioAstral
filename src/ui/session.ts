@@ -47,10 +47,22 @@ export interface Session {
   /** Pilas a las que se pueden soltar las cartas desde `index` hacia arriba. */
   dropTargets(pileId: string, index: number): readonly string[];
   drop(pileId: string, index: number, targetPileId: string): Step | null;
+  /** Registro de moves para guardar la partida (rehacer incluido). */
+  snapshot(): MoveLog;
+  /** La partida se reconstruyó desde `init.replay` (false si no había o era inválido). */
+  readonly restored: boolean;
 }
 
-interface Entry<TOptions> {
+/** Moves desde el reparto y posición actual (cuántos están aplicados; el resto es rehacer). */
+export interface MoveLog {
+  readonly moves: readonly { readonly move: unknown; readonly auto: boolean }[];
+  readonly cursor: number;
+}
+
+interface Entry<TOptions, TMove> {
   readonly state: GameState<TOptions>;
+  /** Move que produjo este estado (null en el reparto). */
+  readonly move: TMove | null;
   /** Estado producido por una subida automática (deshacer la salta junto con su move). */
   readonly auto: boolean;
 }
@@ -75,6 +87,42 @@ export interface SessionInit {
   /** Opciones sin validar (de la UI o de almacenamiento): inválidas → las de la variante. */
   readonly options?: unknown;
   readonly autoFoundation?: boolean;
+  /** Partida guardada: se reaplica move por move validando cada uno. */
+  readonly replay?: MoveLog;
+}
+
+/**
+ * Reconstruye el historial reaplicando un registro guardado. Devuelve null si algún move no es
+ * legal (guardado corrupto o de otra versión de las reglas): en ese caso se empieza de cero.
+ */
+function replayLog<TOptions, TMove extends BaseMove>(
+  rules: VariantRules<TOptions, TMove>,
+  initial: GameState<TOptions>,
+  log: MoveLog,
+): History<Entry<TOptions, TMove>> | null {
+  if (!Number.isInteger(log.cursor) || log.cursor < 0 || log.cursor > log.moves.length) {
+    return null;
+  }
+  let history: History<Entry<TOptions, TMove>> = createHistory({
+    state: initial,
+    move: null,
+    auto: false,
+  });
+  try {
+    for (const { move: raw, auto } of log.moves) {
+      if (typeof raw !== 'object' || raw === null || typeof auto !== 'boolean') return null;
+      // Dato externo: se acepta como move solo si las reglas lo dan por legal.
+      const move = raw as TMove;
+      if (!rules.isLegal(history.present.state, move)) return null;
+      const state = rules.apply(history.present.state, move);
+      history = pushState(history, { state, move, auto });
+    }
+  } catch {
+    // Un objeto con forma inesperada puede hacer fallar a las reglas: guardado inválido.
+    return null;
+  }
+  for (let i = log.moves.length; i > log.cursor; i--) history = undo(history);
+  return history;
 }
 
 export function createSession<TOptions, TMove extends BaseMove>(
@@ -85,10 +133,10 @@ export function createSession<TOptions, TMove extends BaseMove>(
   const options: TOptions = validated?.ok ? validated.options : rules.defaultOptions;
   const layout = rules.layout(options);
   let autoFoundation = init.autoFoundation ?? true;
-  let history: History<Entry<TOptions>> = createHistory({
-    state: rules.deal(init.seed, options),
-    auto: false,
-  });
+  const initial = rules.deal(init.seed, options);
+  const replayed = init.replay ? replayLog(rules, initial, init.replay) : null;
+  let history: History<Entry<TOptions, TMove>> =
+    replayed ?? createHistory({ state: initial, move: null, auto: false });
 
   const present = (): GameState<TOptions> => history.present.state;
 
@@ -114,12 +162,12 @@ export function createSession<TOptions, TMove extends BaseMove>(
   function commit(move: TMove): Step {
     const states: AnyState[] = [];
     let state = rules.apply(present(), move);
-    history = pushState(history, { state, auto: false });
+    history = pushState(history, { state, move, auto: false });
     states.push(state);
     if (autoFoundation) {
       for (const auto of rules.autoMoves(state)) {
         state = rules.apply(state, auto);
-        history = pushState(history, { state, auto: true });
+        history = pushState(history, { state, move: auto, auto: true });
         states.push(state);
       }
     }
@@ -190,5 +238,13 @@ export function createSession<TOptions, TMove extends BaseMove>(
       const found = transfersFrom(pileId, index).find(({ view }) => view.to === targetPileId);
       return found ? commit(found.move) : null;
     },
+    snapshot() {
+      const entries = [...history.past, history.present, ...history.future].slice(1);
+      return {
+        moves: entries.map((e) => ({ move: e.move, auto: e.auto })),
+        cursor: history.past.length,
+      };
+    },
+    restored: replayed !== null,
   };
 }

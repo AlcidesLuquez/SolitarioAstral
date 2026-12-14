@@ -36,9 +36,12 @@ describe('i18n', () => {
   });
 
   it('interpola parámetros', () => {
-    expect(createTranslator('es').t('victoryBody', { moves: '3 movimientos' })).toBe(
-      'Resuelta en 3 movimientos.',
+    const params = { moves: '3 movimientos', time: '1:05' };
+    expect(createTranslator('es').t('victoryBody', params)).toBe(
+      'Resuelta en 3 movimientos · 1:05',
     );
-    expect(createTranslator('ru').t('victoryBody', { moves: '3 хода' })).toBe('Решено за 3 хода.');
+    expect(createTranslator('ru').t('victoryBody', { ...params, moves: '3 хода' })).toBe(
+      'Решено за 3 хода · 1:05',
+    );
   });
 });

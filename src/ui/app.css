@@ -416,3 +416,25 @@ body {
     font-size: 1.6rem;
   }
 }
+
+/* ---------- Estadísticas ---------- */
+.stats__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+}
+.stats__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-on-table-muted) 25%, transparent);
+  padding: var(--space-1) 0;
+}
+.stats__row dt {
+  color: var(--text-on-table-muted);
+}
+.stats__row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

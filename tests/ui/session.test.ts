@@ -218,3 +218,40 @@ describe('sesión: desempate por palo (Spider)', () => {
     expect(spCards(s.state as SpiderState, T(1))).toBe('8S 7S');
   });
 });
+
+describe('sesión: guardar y retomar', () => {
+  it('snapshot + replay reconstruye la partida, con deshacer y rehacer', () => {
+    const a = createSession(klondikeRules, { seed: 'REPLAY0000' });
+    for (let i = 0; i < 6; i++) a.tap('stock', -1);
+    a.undo();
+    a.undo();
+    const log = a.snapshot();
+    expect(log.cursor).toBe(4);
+    expect(log.moves).toHaveLength(6);
+    const b = createSession(klondikeRules, { seed: 'REPLAY0000', replay: log });
+    expect(b.restored).toBe(true);
+    expect(b.state).toEqual(a.state);
+    expect(b.canRedo()).toBe(true);
+    b.redo();
+    a.redo();
+    expect(b.state).toEqual(a.state);
+  });
+
+  it('un registro con un move ilegal o mal formado se descarta', () => {
+    const fresh = createSession(klondikeRules, { seed: 'REPLAY0000' }).state;
+    for (const moves of [
+      [{ move: { type: 'recycle' }, auto: false }],
+      [{ move: { type: 'nada' }, auto: false }],
+      [{ move: 'draw', auto: false }],
+    ]) {
+      const s = createSession(klondikeRules, { seed: 'REPLAY0000', replay: { moves, cursor: 1 } });
+      expect(s.restored).toBe(false);
+      expect(s.state).toEqual(fresh);
+    }
+    const badCursor = createSession(klondikeRules, {
+      seed: 'REPLAY0000',
+      replay: { moves: [], cursor: 3 },
+    });
+    expect(badCursor.restored).toBe(false);
+  });
+});

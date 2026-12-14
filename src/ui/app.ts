@@ -18,6 +18,25 @@ import { attachInput } from './input';
 import { randomSeed } from './seed';
 import { createSession, type Session, type SessionInit, type Step } from './session';
 import { optionFields } from './variant-options';
+import { parseSavedGame, type SavedGame } from '../pwa/saved-game';
+import { parseSettings, type Settings } from '../pwa/settings';
+import {
+  EMPTY_STATS,
+  formatDuration,
+  parseStatsTable,
+  recordLoss,
+  recordPlayed,
+  recordWin,
+  statsKey,
+  type Stats,
+  type StatsTable,
+} from '../pwa/stats';
+import type { KeyValueStore } from '../pwa/storage';
+
+/** Claves de almacenamiento (con el prefijo versionado de `storage.ts`). */
+const KEY_GAME = 'game';
+const KEY_SETTINGS = 'settings';
+const KEY_STATS = 'stats';
 
 function sessionFor(variantId: string, init: SessionInit): Session {
   switch (variantId) {
@@ -62,9 +81,21 @@ export class App {
   private pending: number[] = [];
   private pendingFinal: { step: Step } | null = null;
   private resizeFrame = 0;
+  private readonly store: KeyValueStore;
+  private settings: Settings;
+  private stats: StatsTable;
+  /** Estado de la partida para estadísticas y reloj (se guarda junto con los moves). */
+  private counted = false;
+  private recordedWin = false;
+  private elapsedMs = 0;
+  private runningSince: number | null = null;
 
-  constructor(root: HTMLElement, locale: Locale) {
+  constructor(root: HTMLElement, store: KeyValueStore, detectedLocale: Locale) {
     this.root = root;
+    this.store = store;
+    this.settings = parseSettings(store.read(KEY_SETTINGS));
+    this.stats = parseStatsTable(store.read(KEY_STATS));
+    const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
 
@@ -75,7 +106,7 @@ export class App {
     root.append(status, boardHost, nav, this.sheet, this.victory);
 
     this.board = new Board(boardHost, this.tr);
-    this.session = sessionFor('klondike', { seed: randomSeed() });
+    this.session = this.resumeOrStart(parseSavedGame(store.read(KEY_GAME)));
 
     this.addControl(nav, 'newGame', 'newGame', () => {
       this.newGame(this.session.variantId, this.session.options, randomSeed());
@@ -111,6 +142,15 @@ export class App {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
       event.preventDefault();
       this.step(event.shiftKey ? this.session.redo() : this.session.undo());
+    });
+
+    // Al pasar a segundo plano se pausa el reloj y se guarda (iOS puede cerrar la app ahí).
+    document.addEventListener('visibilitychange', () => {
+      this.syncClock();
+      this.save();
+    });
+    window.addEventListener('pagehide', () => {
+      this.save();
     });
 
     this.sheet.addEventListener('click', (event) => {
@@ -159,6 +199,104 @@ export class App {
     const redo = this.controls.get('redo');
     if (undo) undo.button.disabled = !this.session.canUndo();
     if (redo) redo.button.disabled = !this.session.canRedo();
+    this.trackProgress();
+  }
+
+  /* ---------------- Persistencia, reloj y estadísticas ---------------- */
+
+  /** Retoma la partida guardada si sigue siendo válida; si no, reparte una nueva. */
+  private resumeOrStart(saved: SavedGame | null): Session {
+    const autoFoundation = this.settings.autoFoundation;
+    if (saved && variantRegistry.ids.includes(saved.variant) && parseSeed(saved.seed)) {
+      const session = sessionFor(saved.variant, {
+        seed: saved.seed,
+        options: saved.options,
+        autoFoundation,
+        replay: saved,
+      });
+      if (session.restored && session.state.status === 'playing') {
+        this.counted = saved.counted;
+        this.recordedWin = saved.recordedWin;
+        this.elapsedMs = saved.elapsedMs;
+        return session;
+      }
+    }
+    const variant = this.settings.variant;
+    return sessionFor(variant, {
+      seed: randomSeed(),
+      options: this.settings.optionsByVariant[variant],
+      autoFoundation,
+    });
+  }
+
+  private currentElapsed(): number {
+    return (
+      this.elapsedMs + (this.runningSince === null ? 0 : performance.now() - this.runningSince)
+    );
+  }
+
+  /** El reloj corre desde el primer move, con la app visible y la partida sin terminar. */
+  private syncClock(): void {
+    const state = this.session.state;
+    const shouldRun =
+      state.moveCount > 0 && state.status === 'playing' && document.visibilityState === 'visible';
+    if (shouldRun && this.runningSince === null) {
+      this.runningSince = performance.now();
+    } else if (!shouldRun && this.runningSince !== null) {
+      this.elapsedMs = this.currentElapsed();
+      this.runningSince = null;
+    }
+  }
+
+  private statsFor(): Stats {
+    return this.stats[statsKey(this.session.variantId, this.session.options)] ?? EMPTY_STATS;
+  }
+
+  private updateStats(change: (stats: Stats) => Stats): void {
+    const key = statsKey(this.session.variantId, this.session.options);
+    this.stats = { ...this.stats, [key]: change(this.stats[key] ?? EMPTY_STATS) };
+    this.store.write(KEY_STATS, this.stats);
+  }
+
+  /** Después de cada cambio: reloj, estadísticas (una vez por partida) y guardado. */
+  private trackProgress(): void {
+    const state = this.session.state;
+    if (!this.counted && state.moveCount > 0) {
+      this.counted = true;
+      this.updateStats(recordPlayed);
+    }
+    this.syncClock();
+    if (state.status === 'won' && !this.recordedWin) {
+      this.recordedWin = true;
+      const time = this.currentElapsed();
+      this.updateStats((stats) => recordWin(stats, time, state.moveCount));
+    }
+    this.save();
+  }
+
+  private save(): void {
+    if (this.session.state.status === 'won') {
+      // Partida terminada: no hay nada que retomar.
+      this.store.remove(KEY_GAME);
+      return;
+    }
+    const log = this.session.snapshot();
+    const saved: SavedGame = {
+      variant: this.session.variantId,
+      seed: this.session.seed,
+      options: this.session.options,
+      moves: log.moves,
+      cursor: log.cursor,
+      elapsedMs: this.currentElapsed(),
+      counted: this.counted,
+      recordedWin: this.recordedWin,
+    };
+    this.store.write(KEY_GAME, saved);
+  }
+
+  private saveSettings(change: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...change };
+    this.store.write(KEY_SETTINGS, this.settings);
   }
 
   /** Termina de golpe una secuencia animada pendiente (el input nunca espera animaciones). */
@@ -221,13 +359,27 @@ export class App {
   newGame(variantId: string, options: unknown, seed: string): void {
     this.flushPending();
     this.hideVictory();
+    // Abandonar una partida empezada y sin ganar corta la racha.
+    if (this.counted && !this.recordedWin) this.updateStats(recordLoss);
+    this.counted = false;
+    this.recordedWin = false;
+    this.elapsedMs = 0;
+    this.runningSince = null;
     const autoFoundation = this.session.autoFoundation;
     this.session = sessionFor(variantId, { seed, options, autoFoundation });
+    this.saveSettings({
+      variant: this.session.variantId,
+      optionsByVariant: {
+        ...this.settings.optionsByVariant,
+        [this.session.variantId]: this.session.options,
+      },
+    });
     this.board.render(this.session.state, this.session.layout, 'deal');
     this.updateStatus();
   }
 
   setLocale(locale: Locale): void {
+    this.saveSettings({ locale });
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
     this.board.setTranslator(this.tr);
@@ -244,7 +396,10 @@ export class App {
     const body = el(
       'p',
       'victory__body',
-      tr.t('victoryBody', { moves: tr.plural('moves', this.session.state.moveCount) }),
+      tr.t('victoryBody', {
+        moves: tr.plural('moves', this.session.state.moveCount),
+        time: formatDuration(this.currentElapsed()),
+      }),
     );
     const again = el('button', 'button button--primary', tr.t('startNew'));
     again.type = 'button';
@@ -379,6 +534,7 @@ export class App {
         this.session.autoFoundation ? 'on' : 'off',
         (value) => {
           this.session.setAutoFoundation(value === 'on');
+          this.saveSettings({ autoFoundation: value === 'on' });
         },
       ),
     );
@@ -438,6 +594,8 @@ export class App {
     seedField.append(form, seedError, el('p', 'field__hint', tr.t('seedHelp')));
     content.appendChild(seedField);
 
+    content.appendChild(this.statsSection());
+
     content.appendChild(
       this.segmented(
         tr.t('language'),
@@ -453,5 +611,33 @@ export class App {
 
     this.sheet.replaceChildren(content);
     if (!this.sheet.open) this.sheet.showModal();
+  }
+
+  /** Estadísticas de la variante y opciones de la partida actual. */
+  private statsSection(): HTMLElement {
+    const tr = this.tr;
+    const stats = this.statsFor();
+    const section = el('section', 'stats');
+    section.appendChild(el('div', 'field__label', tr.t('stats')));
+    const list = el('dl', 'stats__list');
+    const none = '—';
+    const rate =
+      stats.played > 0 ? `${String(Math.round((stats.won / stats.played) * 100))} %` : none;
+    const rows: [MessageKey, string][] = [
+      ['statsPlayed', String(stats.played)],
+      ['statsWon', String(stats.won)],
+      ['statsWinRate', rate],
+      ['statsStreak', String(stats.streak)],
+      ['statsBestStreak', String(stats.bestStreak)],
+      ['statsBestTime', stats.bestTimeMs === null ? none : formatDuration(stats.bestTimeMs)],
+      ['statsBestMoves', stats.bestMoves === null ? none : String(stats.bestMoves)],
+    ];
+    for (const [key, value] of rows) {
+      const row = el('div', 'stats__row');
+      row.append(el('dt', '', tr.t(key)), el('dd', '', value));
+      list.appendChild(row);
+    }
+    section.append(list, el('p', 'field__hint', tr.t('statsScope')));
+    return section;
   }
 }

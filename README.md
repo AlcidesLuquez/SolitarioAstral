@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 6** — Klondike, Spider y FreeCell jugables. El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 7** — PWA instalable y offline, con partida guardada y estadísticas. El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -157,6 +157,39 @@ son Т/В/Д/К en lugar de A/J/Q/K.
   cambia en Opciones. Los textos están en `src/ui/i18n`, tipados.
 - **iOS**: `100dvh`, `safe-area-inset`, sin zoom por doble toque, sin rebote ni callout,
   objetivos táctiles de 44px y campos de 16px.
+
+## PWA y persistencia (`src/pwa`)
+
+- **Instalación**: `manifest.webmanifest` (standalone) e íconos en `public/icons`. El ícono
+  sale del emblema del dorso de las cartas.
+  - `icon.svg` es la fuente del ícono normal; `src/design/icons/icon-maskable.svg`, la del
+    maskable.
+  - Los PNG se generan con Chrome headless (ver "Regenerar íconos").
+- **Offline**: `src/pwa/sw.ts` precachea todo el build (HTML, JS, CSS, fuentes, íconos) y sirve
+  cache-first.
+  - El plugin `precacheManifest` de `vite.config.ts` inyecta la lista de archivos y una
+    versión (hash de los nombres). Cada build nuevo reemplaza la caché vieja.
+  - Los archivos de `public/` se listan a mano en `PUBLIC_FILES`.
+  - El service worker solo se registra en el build, no en `npm run dev`.
+- **Partida guardada**: se guarda variante, semilla, opciones y el registro de moves (con la
+  posición de deshacer), no los estados.
+  - Al abrir, se reparte con la semilla y se reaplican los moves validando cada uno. Si alguno
+    no es legal (guardado corrupto o reglas cambiadas), se empieza una partida nueva.
+- **Almacenamiento**: localStorage con prefijo versionado `solitario:v1:` y todo dentro de
+  try/catch (modo privado o cuota llena no rompen el juego).
+  - Claves: `game`, `settings` (idioma elegido, subida automática, última variante y sus
+    opciones) y `stats`.
+- **Estadísticas**: por variante y combinación de opciones.
+  - Una partida cuenta como jugada desde el primer move.
+  - Empezar otra sin ganar corta la racha.
+  - El tiempo corre desde el primer move y se pausa con la app en segundo plano.
+
+### Regenerar íconos
+
+Abrir cada SVG en Chrome headless con
+`chrome --headless=new --window-size=N,N --screenshot=salida.png pagina.html`, donde la página
+contiene solo `<img src="icon.svg" width=N height=N>`. Tamaños: 180 (apple-touch-icon), 192, 512
+y maskable 512.
 
 ## Decisiones de tooling
 
