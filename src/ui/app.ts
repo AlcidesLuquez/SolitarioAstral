@@ -2,7 +2,14 @@
  * Aplicación: une sesión de juego, renderer, interacción y controles. Todo el texto visible sale
  * del traductor (español / ruso).
  */
-import { freeCellRules, formatSeed, klondikeRules, parseSeed, variantRegistry } from '../engine';
+import {
+  freeCellRules,
+  formatSeed,
+  klondikeRules,
+  parseSeed,
+  spiderRules,
+  variantRegistry,
+} from '../engine';
 import { LOCALES } from '../design/labels';
 import { Board, type RenderMode } from './board';
 import { createTranslator, type Locale, type MessageKey, type Translator } from './i18n';
@@ -16,6 +23,8 @@ function sessionFor(variantId: string, init: SessionInit): Session {
   switch (variantId) {
     case 'freecell':
       return createSession(freeCellRules, init);
+    case 'spider':
+      return createSession(spiderRules, init);
     case 'klondike':
     default:
       return createSession(klondikeRules, init);
@@ -258,7 +267,7 @@ export class App {
 
   /* ---------------- Hoja de opciones ---------------- */
 
-  private segmented<T extends string | number>(
+  private segmented<T extends string | number | boolean>(
     label: string,
     choices: readonly { value: T; label: string }[],
     current: T,
@@ -316,7 +325,11 @@ export class App {
           this.segmented(
             field.label(tr),
             field.choices.map((c) => ({ value: c.value, label: c.label(tr) })),
-            typeof current === 'string' || typeof current === 'number' ? current : '',
+            typeof current === 'string' ||
+              typeof current === 'number' ||
+              typeof current === 'boolean'
+              ? current
+              : '',
             (value) => {
               draftOptions[field.key] = value;
             },

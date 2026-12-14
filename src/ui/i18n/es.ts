@@ -16,6 +16,8 @@ export const es = {
   draw3: 'De a 3',
   redeals: 'Vueltas al mazo',
   unlimited: 'Sin límite',
+  suits: 'Palos',
+  allowDealWithEmpty: 'Repartir con columnas vacías',
   freeCells: 'Celdas libres',
   autoFoundation: 'Subir solas las cartas seguras',
   on: 'Sí',
@@ -46,6 +48,7 @@ export type MessageKey = keyof typeof es;
 export const esPlurals = {
   moves: { one: '{n} movimiento', other: '{n} movimientos' },
   redealsCount: { one: '{n} vez', other: '{n} veces' },
+  suitsCount: { one: '{n} palo', other: '{n} palos' },
 } as const;
 
 export type PluralKey = keyof typeof esPlurals;

@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 5** — Klondike y FreeCell jugables. El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 6** — Klondike, Spider y FreeCell jugables. El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -123,6 +123,18 @@ son Т/В/Д/К en lugar de A/J/Q/K.
 - **Supermove**: `(celdas libres + 1) × 2^(columnas vacías)`. Si el destino es una columna vacía,
   esa columna no cuenta.
 - **`autoMoves`**: misma regla conservadora que Klondike (`variants/shared/foundation.ts`).
+
+### Spider (`src/engine/variants/spider`)
+
+- **Opciones**: `{ suits: 1 | 2 | 4, allowDealWithEmpty: boolean }`, por defecto 1 palo y sin
+  repartir con columnas vacías. Siempre 104 cartas: 1 palo = picas; 2 palos = picas y corazones.
+- **Reparto**: 10 columnas (4 de 6 y 6 de 5, solo la última boca arriba) y 50 cartas en el mazo.
+- **Reglas**:
+  - Se construye descendente sin importar el palo.
+  - Solo se mueve en bloque una escalera del mismo palo.
+  - Tocar el mazo reparte una carta a cada columna.
+  - Una escalera K→A del mismo palo se retira sola a la fundación, también al repartir.
+- **Desempate al tocar**: entre columnas se prefiere la del mismo palo.
 
 ## Interfaz (`src/ui`)
 

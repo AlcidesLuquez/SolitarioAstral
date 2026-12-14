@@ -4,8 +4,10 @@
  */
 import type { Translator } from './i18n';
 
+export type OptionValue = string | number | boolean;
+
 export interface OptionChoice {
-  readonly value: string | number;
+  readonly value: OptionValue;
   label(tr: Translator): string;
 }
 
@@ -44,12 +46,33 @@ const FREECELL_FIELDS: readonly OptionField[] = [
   },
 ];
 
+const SPIDER_FIELDS: readonly OptionField[] = [
+  {
+    key: 'suits',
+    label: (tr) => tr.t('suits'),
+    choices: [1, 2, 4].map((n) => ({
+      value: n,
+      label: (tr: Translator) => tr.plural('suitsCount', n),
+    })),
+  },
+  {
+    key: 'allowDealWithEmpty',
+    label: (tr) => tr.t('allowDealWithEmpty'),
+    choices: [
+      { value: false, label: (tr) => tr.t('off') },
+      { value: true, label: (tr) => tr.t('on') },
+    ],
+  },
+];
+
 export function optionFields(variantId: string): readonly OptionField[] {
   switch (variantId) {
     case 'klondike':
       return KLONDIKE_FIELDS;
     case 'freecell':
       return FREECELL_FIELDS;
+    case 'spider':
+      return SPIDER_FIELDS;
     default:
       return [];
   }

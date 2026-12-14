@@ -165,10 +165,16 @@ export function createSession<TOptions, TMove extends BaseMove>(
       // 2) La carta tocada (con las de arriba) al mejor destino legal.
       const candidates = transfersFrom(pileId, index);
       let best: { move: TMove; rank: number } | null = null;
+      const lead = state.piles.find((p) => p.id === pileId)?.cards[index];
       for (const { move, view } of candidates) {
         const target = state.piles.find((p) => p.id === view.to);
         if (!target) continue;
-        const rank = targetRank(target.kind, target.cards.length === 0);
+        let rank = targetRank(target.kind, target.cards.length === 0);
+        // Desempate: entre columnas, preferir la del mismo palo (clave en Spider; en las
+        // variantes de colores alternados nunca coincide).
+        if (target.kind === 'tableau' && lead && target.cards.at(-1)?.suit === lead.suit) {
+          rank -= 0.5;
+        }
         if (best === null || rank < best.rank) best = { move, rank };
       }
       return best ? commit(best.move) : null;

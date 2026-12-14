@@ -18,6 +18,8 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   draw3: 'По три',
   redeals: 'Проходы по колоде',
   unlimited: 'Без ограничений',
+  suits: 'Масти',
+  allowDealWithEmpty: 'Сдавать при пустых столбцах',
   freeCells: 'Свободные ячейки',
   autoFoundation: 'Автоматически убирать безопасные карты в дом',
   on: 'Да',
@@ -48,4 +50,5 @@ export const ruPlurals: Readonly<
 > = {
   moves: { one: '{n} ход', few: '{n} хода', many: '{n} ходов', other: '{n} хода' },
   redealsCount: { one: '{n} раз', few: '{n} раза', many: '{n} раз', other: '{n} раза' },
+  suitsCount: { one: '{n} масть', few: '{n} масти', many: '{n} мастей', other: '{n} масти' },
 };

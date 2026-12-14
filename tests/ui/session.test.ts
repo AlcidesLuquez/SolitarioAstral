@@ -8,7 +8,8 @@ import {
   type KlondikeState,
 } from '../../src/engine';
 import { createSession, type Session } from '../../src/ui/session';
-import { freeCellRules, type FreeCellState } from '../../src/engine';
+import { freeCellRules, spiderRules, type FreeCellState, type SpiderState } from '../../src/engine';
+import { spCards, spider } from '../helpers/spider';
 import { fcCards, freecell } from '../helpers/freecell';
 import { cardsOf, klondike, run } from '../helpers/klondike';
 
@@ -202,5 +203,18 @@ describe('sesión: prioridad de destinos en FreeCell', () => {
       expect.arrayContaining(['freecell-0', 'freecell-1', 'freecell-2', 'freecell-3']),
     );
     expect(s.drop(T(0), 1, 'freecell-3')).not.toBeNull();
+  });
+});
+
+describe('sesión: desempate por palo (Spider)', () => {
+  it('al tocar, prefiere la columna del mismo palo', () => {
+    // Columna de otro palo primero: si el desempate fallara, ganaría por orden.
+    const state = spider({ tableau: ['8H', '8S', '7S'] });
+    const s = createSession(
+      { ...spiderRules, deal: () => state },
+      { seed: state.seed, options: state.options },
+    );
+    s.tap(T(2), 0);
+    expect(spCards(s.state as SpiderState, T(1))).toBe('8S 7S');
   });
 });

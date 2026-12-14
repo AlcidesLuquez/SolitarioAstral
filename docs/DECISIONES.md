@@ -44,3 +44,13 @@ puede revertir: indicar cuál y se ajusta.
 | 20  | Reparto por filas: carta i a la columna i mod 8.                                                                   | Reparto por columnas. No es compatible con los números de partida de Microsoft (usan otro generador). |
 | 21  | Al tocar: fundación > columna con cartas > celda > columna vacía.                                                  | Celda antes que columna con cartas.                                                                   |
 | 22  | `LayoutDescriptor.fanDepth` (opcional): cada variante indica cuántos solapes planificar al dimensionar las cartas. | Calcularlo del estado en cada render (las cartas cambiarían de tamaño en medio de la partida).        |
+
+## Fase 6 (Spider)
+
+| #   | Decisión                                                                               | Alternativas                                                                                          |
+| --- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 23  | Spider por defecto: 1 palo.                                                            | 2 o 4 palos (más difícil).                                                                            |
+| 24  | Las escaleras K→A se retiran solas (también al repartir). No cuentan como move aparte. | Que el jugador las arrastre; o retirarlas como un move automático que se pueda deshacer por separado. |
+| 25  | Al repartir, la carta de arriba del mazo va a la columna 0.                            | Al revés (columna 9 primero).                                                                         |
+| 26  | Al tocar, entre dos columnas posibles se prefiere la del mismo palo.                   | Primera columna desde la izquierda.                                                                   |
+| 27  | Spider sin opción de "4 palos con mazo de 2 colores" ni puntaje.                       | Puntaje clásico (500 − moves + 100 por escalera).                                                     |
