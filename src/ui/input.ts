@@ -8,7 +8,14 @@ import type { Board } from './board';
 import { bestDropTarget } from './geometry';
 import type { Session, Step } from './session';
 
-const DRAG_THRESHOLD_PX = 6;
+/**
+ * Cuánto tiene que correrse el puntero para que deje de ser un toque y pase a ser un arrastre.
+ * Con el dedo un toque normal se corre varios píxeles: con 6 px, en el iPhone muchos toques se
+ * tomaban como arrastres cortos y la carta volvía a su lugar como si la jugada no valiera.
+ */
+const DRAG_THRESHOLD_PX = { mouse: 6, touch: 12 } as const;
+/** Un arrastre más corto que esto que no cae en un destino legal se toma como toque. */
+const TAP_SLOP_PX = 28;
 
 export interface InputCallbacks {
   session(): Session;
@@ -24,6 +31,7 @@ interface Press {
   readonly startX: number;
   readonly startY: number;
   readonly draggable: boolean;
+  readonly threshold: number;
   readonly targets: readonly string[];
   dragging: boolean;
   dx: number;
@@ -49,6 +57,7 @@ export function attachInput(board: Board, callbacks: InputCallbacks): void {
       startX: event.clientX,
       startY: event.clientY,
       draggable,
+      threshold: event.pointerType === 'mouse' ? DRAG_THRESHOLD_PX.mouse : DRAG_THRESHOLD_PX.touch,
       targets,
       dragging: false,
       dx: 0,
@@ -64,7 +73,7 @@ export function attachInput(board: Board, callbacks: InputCallbacks): void {
     if (press?.pointerId !== event.pointerId || !press.draggable) return;
     const dx = event.clientX - press.startX;
     const dy = event.clientY - press.startY;
-    if (!press.dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+    if (!press.dragging && Math.hypot(dx, dy) < press.threshold) return;
     press.dragging = true;
     press.dx = dx;
     press.dy = dy;
@@ -89,6 +98,16 @@ export function attachInput(board: Board, callbacks: InputCallbacks): void {
       if (step) {
         board.release(current.pileId, current.index);
         callbacks.play(step, 'animate');
+        return;
+      }
+      // Arrastre corto sin destino: era un toque con el dedo un poco corrido.
+      const tap =
+        !cancelled && Math.hypot(current.dx, current.dy) < TAP_SLOP_PX
+          ? session.tap(current.pileId, current.index)
+          : null;
+      if (tap) {
+        board.release(current.pileId, current.index);
+        callbacks.play(tap, 'animate');
       } else {
         board.settle(current.pileId, current.index, current.dx, current.dy);
       }
