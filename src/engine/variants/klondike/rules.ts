@@ -9,7 +9,6 @@ import {
   type MoveView,
   type Pile,
   type PileSlot,
-  type Suit,
   type VariantRules,
 } from '../../core/types';
 import {
@@ -21,6 +20,7 @@ import {
   stacksAlternating,
   topCard,
 } from '../shared/piles';
+import { isSafeForFoundation } from '../shared/foundation';
 import { KLONDIKE_DEFAULTS, validateKlondikeOptions, type KlondikeOptions } from './options';
 
 export type KlondikeMove =
@@ -232,29 +232,11 @@ function legalMoves(state: KlondikeState): KlondikeMove[] {
   return moves;
 }
 
-/**
- * Una carta sube sola a la fundación solo si nunca puede hacer falta en el tableau: es un As
- * o un 2, o las dos fundaciones del color opuesto ya tienen el rango anterior (así ninguna
- * carta de rango r-1 del otro color necesita apoyarse en ella).
- */
-function isSafeForFoundation(state: KlondikeState, card: Card): boolean {
-  if (card.rank <= 2) return true;
-  const red = card.suit === 'hearts' || card.suit === 'diamonds';
-  const opposite: readonly Suit[] = red ? ['clubs', 'spades'] : ['hearts', 'diamonds'];
-  return opposite.every((suit) =>
-    FOUNDATIONS.some((id) => {
-      const foundation = pile(state, id);
-      const top = foundation && topCard(foundation);
-      return top !== undefined && top.suit === suit && top.rank >= card.rank - 1;
-    }),
-  );
-}
-
 function nextSafeFoundationMove(state: KlondikeState): KlondikeMove | undefined {
   for (const from of [WASTE, ...TABLEAUS]) {
     const source = pile(state, from);
     const card = source && topCard(source);
-    if (!card?.faceUp || !isSafeForFoundation(state, card)) continue;
+    if (!card?.faceUp || !isSafeForFoundation(state.piles, FOUNDATIONS, card)) continue;
     for (const to of FOUNDATIONS) {
       if (isLegalTransfer(state, from, to, 1)) return { type: 'move', from, to, count: 1 };
     }

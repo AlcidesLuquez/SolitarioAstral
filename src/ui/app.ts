@@ -2,7 +2,7 @@
  * Aplicación: une sesión de juego, renderer, interacción y controles. Todo el texto visible sale
  * del traductor (español / ruso).
  */
-import { formatSeed, klondikeRules, parseSeed, variantRegistry } from '../engine';
+import { freeCellRules, formatSeed, klondikeRules, parseSeed, variantRegistry } from '../engine';
 import { LOCALES } from '../design/labels';
 import { Board, type RenderMode } from './board';
 import { createTranslator, type Locale, type MessageKey, type Translator } from './i18n';
@@ -14,6 +14,8 @@ import { optionFields } from './variant-options';
 
 function sessionFor(variantId: string, init: SessionInit): Session {
   switch (variantId) {
+    case 'freecell':
+      return createSession(freeCellRules, init);
     case 'klondike':
     default:
       return createSession(klondikeRules, init);
@@ -305,6 +307,23 @@ export class App {
     content.appendChild(header);
 
     // Juego y opciones de la variante (se aplican al empezar una partida nueva).
+    const fieldsHost = el('div', 'sheet__fields');
+    const renderFields = (): void => {
+      fieldsHost.replaceChildren();
+      for (const field of optionFields(draftVariant)) {
+        const current = draftOptions[field.key];
+        fieldsHost.appendChild(
+          this.segmented(
+            field.label(tr),
+            field.choices.map((c) => ({ value: c.value, label: c.label(tr) })),
+            typeof current === 'string' || typeof current === 'number' ? current : '',
+            (value) => {
+              draftOptions[field.key] = value;
+            },
+          ),
+        );
+      }
+    };
     content.appendChild(
       this.segmented(
         tr.t('game'),
@@ -314,23 +333,21 @@ export class App {
         })),
         draftVariant,
         (value) => {
+          if (value === draftVariant) return;
           draftVariant = value;
+          // Opciones por defecto de la variante elegida (o las de la partida actual si es la misma).
+          for (const key of Object.keys(draftOptions)) Reflect.deleteProperty(draftOptions, key);
+          const base =
+            value === this.session.variantId
+              ? this.session.options
+              : sessionFor(value, { seed: this.session.seed }).options;
+          Object.assign(draftOptions, base);
+          renderFields();
         },
       ),
     );
-    for (const field of optionFields(draftVariant)) {
-      const current = draftOptions[field.key];
-      content.appendChild(
-        this.segmented(
-          field.label(tr),
-          field.choices.map((c) => ({ value: c.value, label: c.label(tr) })),
-          typeof current === 'string' || typeof current === 'number' ? current : '',
-          (value) => {
-            draftOptions[field.key] = value;
-          },
-        ),
-      );
-    }
+    renderFields();
+    content.appendChild(fieldsHost);
     const start = el('button', 'button button--primary', tr.t('startNew'));
     start.type = 'button';
     start.addEventListener('click', () => {

@@ -18,6 +18,7 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   draw3: 'По три',
   redeals: 'Проходы по колоде',
   unlimited: 'Без ограничений',
+  freeCells: 'Свободные ячейки',
   autoFoundation: 'Автоматически убирать безопасные карты в дом',
   on: 'Да',
   off: 'Нет',

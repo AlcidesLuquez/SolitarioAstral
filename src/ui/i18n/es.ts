@@ -16,6 +16,7 @@ export const es = {
   draw3: 'De a 3',
   redeals: 'Vueltas al mazo',
   unlimited: 'Sin límite',
+  freeCells: 'Celdas libres',
   autoFoundation: 'Subir solas las cartas seguras',
   on: 'Sí',
   off: 'No',

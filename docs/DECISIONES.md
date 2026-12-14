@@ -1,0 +1,46 @@
+# Decisiones tomadas sin confirmación
+
+Lista de decisiones que se tomaron para avanzar, con las alternativas descartadas. Cualquiera se
+puede revertir: indicar cuál y se ajusta.
+
+## Fases 1–2 (motor y Klondike)
+
+| #   | Decisión                                                             | Alternativas                                                 |
+| --- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 1   | Semilla de 10 símbolos base32 de Crockford (50 bits), `ABCDE-FGHJK`. | Número decimal; 64 bits (13 símbolos); texto libre hasheado. |
+| 2   | Klondike por defecto: robar de a 1, redeals ilimitados.              | Robar de a 3 por defecto; 3 redeals (estilo Vegas).          |
+| 3   | Cualquier As abre cualquier fundación vacía.                         | Una fundación fija por palo.                                 |
+| 4   | Se permite bajar cartas de la fundación al tableau.                  | Prohibirlo (más difícil).                                    |
+| 5   | Redeals numéricos de 0 a 99; en la UI: sin límite, 3, 1, 0.          | Otros valores en la UI.                                      |
+| 6   | Spider de 2 palos usa picas y corazones; de 1 palo, picas.           | Otro par de palos.                                           |
+
+## Fase 3 (sistema visual)
+
+| #   | Decisión                                                                                                    | Alternativas                                                     |
+| --- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 7   | Cormorant (títulos) + Fira Sans Condensed (índices y UI), con cirílico.                                     | Cinzel (sin cirílico); otra sans legible (Inter, Source Sans 3). |
+| 8   | Umbral del nivel compacto en 64px (Klondike vertical usa el compacto).                                      | 48px sugerido (índice de ~12px en Klondike vertical).            |
+| 9   | Rojo cobre con contraste AA (5,8:1), no AAA.                                                                | Rojo más oscuro (AAA) pero más parecido al índigo.               |
+| 10  | J/Q/K de cada palo siguen el orden de signos del prompt (p. ej. Corazones: J Cáncer, Q Escorpio, K Piscis). | Otro reparto de signos por figura.                               |
+
+## Fase 4 (UI jugable)
+
+| #   | Decisión                                                                                   | Alternativas                                       |
+| --- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| 11  | Se agregó `describeMove` y `emptyHint` al contrato del núcleo para que la UI sea genérica. | Que la UI conozca cada variante.                   |
+| 12  | Después de cada move suben solas las cartas seguras (se puede apagar en Opciones).         | Apagado por defecto; solo al tocar dos veces.      |
+| 13  | Deshacer revierte el move del usuario junto con sus subidas automáticas.                   | Deshacer de a un estado (también las automáticas). |
+| 14  | En horizontal (alto ≤ 520px) la barra de controles va al costado derecho.                  | Siempre abajo (menos alto para las cartas).        |
+| 15  | Ruso: "Код расклада" para la semilla; Klondike = «Косынка», Spider = «Паук».               | "Сид" / "Номер раздачи"; nombres en inglés.        |
+| 16  | Al tocar una carta sin destino, la carta se sacude (sin mensajes).                         | No hacer nada.                                     |
+| 17  | Animación de victoria básica (estrella de cinco puntas); el pulido va en la Fase 9.        | —                                                  |
+
+## Fase 5 (FreeCell)
+
+| #   | Decisión                                                                                                           | Alternativas                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| 18  | Celdas libres de 0 a 4 (en la UI: 4, 3, 2, 1).                                                                     | Hasta 6–8 celdas (necesita otra fila en el layout).                                                   |
+| 19  | No se pueden bajar cartas de la fundación (como en el FreeCell de Windows).                                        | Permitirlo, como en Klondike.                                                                         |
+| 20  | Reparto por filas: carta i a la columna i mod 8.                                                                   | Reparto por columnas. No es compatible con los números de partida de Microsoft (usan otro generador). |
+| 21  | Al tocar: fundación > columna con cartas > celda > columna vacía.                                                  | Celda antes que columna con cartas.                                                                   |
+| 22  | `LayoutDescriptor.fanDepth` (opcional): cada variante indica cuántos solapes planificar al dimensionar las cartas. | Calcularlo del estado en cada render (las cartas cambiarían de tamaño en medio de la partida).        |

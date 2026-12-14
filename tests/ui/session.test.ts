@@ -8,6 +8,8 @@ import {
   type KlondikeState,
 } from '../../src/engine';
 import { createSession, type Session } from '../../src/ui/session';
+import { freeCellRules, type FreeCellState } from '../../src/engine';
+import { fcCards, freecell } from '../helpers/freecell';
 import { cardsOf, klondike, run } from '../helpers/klondike';
 
 const T = (i: number): string => TABLEAUS[i] ?? '';
@@ -165,5 +167,40 @@ describe('sesión: opciones y semilla', () => {
   it('opciones inválidas caen en las de la variante', () => {
     const s = createSession(klondikeRules, { seed: 'ABCDEFGHJK', options: { draw: 7 } });
     expect(s.options).toEqual(klondikeRules.defaultOptions);
+  });
+});
+
+describe('sesión: prioridad de destinos en FreeCell', () => {
+  function fcSession(state: FreeCellState): Session {
+    return createSession(
+      { ...freeCellRules, deal: () => state },
+      {
+        seed: state.seed,
+        options: state.options,
+        autoFoundation: false,
+      },
+    );
+  }
+
+  it('sin columna con cartas que la acepte, una carta va a una celda antes que a una columna vacía', () => {
+    // Columna vacía primero: si la prioridad fallara, ganaría por orden.
+    const s = fcSession(freecell({ tableau: ['', '5S 9D', '2C'] }));
+    expect(s.tap(T(1), 1)).not.toBeNull();
+    expect(fcCards(s.state as FreeCellState, 'freecell-0')).toBe('9D');
+    expect(fcCards(s.state as FreeCellState, T(0))).toBe('');
+  });
+
+  it('una columna con cartas gana a la celda', () => {
+    const s = fcSession(freecell({ tableau: ['10C', '5S 9D'] }));
+    s.tap(T(1), 1);
+    expect(fcCards(s.state as FreeCellState, T(0))).toBe('10C 9D');
+  });
+
+  it('se puede soltar en cualquier celda vacía', () => {
+    const s = fcSession(freecell({ tableau: ['5S 9D'] }));
+    expect(s.dropTargets(T(0), 1)).toEqual(
+      expect.arrayContaining(['freecell-0', 'freecell-1', 'freecell-2', 'freecell-3']),
+    );
+    expect(s.drop(T(0), 1, 'freecell-3')).not.toBeNull();
   });
 });

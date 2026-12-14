@@ -74,6 +74,11 @@ export interface LayoutDescriptor {
   /** Ancho total de la mesa en columnas de carta. */
   readonly columns: number;
   readonly slots: readonly PileSlot[];
+  /**
+   * Cuántas cartas solapadas por columna conviene poder mostrar sin comprimir (el renderer
+   * achica las cartas para que entren). Por defecto, 5.
+   */
+  readonly fanDepth?: number;
 }
 
 /** Códigos de error de validación de opciones; la UI los traduce. */

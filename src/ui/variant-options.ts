@@ -36,10 +36,20 @@ const KLONDIKE_FIELDS: readonly OptionField[] = [
   },
 ];
 
+const FREECELL_FIELDS: readonly OptionField[] = [
+  {
+    key: 'freeCells',
+    label: (tr) => tr.t('freeCells'),
+    choices: [4, 3, 2, 1].map((n) => ({ value: n, label: () => String(n) })),
+  },
+];
+
 export function optionFields(variantId: string): readonly OptionField[] {
   switch (variantId) {
     case 'klondike':
       return KLONDIKE_FIELDS;
+    case 'freecell':
+      return FREECELL_FIELDS;
     default:
       return [];
   }

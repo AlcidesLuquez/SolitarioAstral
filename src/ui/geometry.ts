@@ -53,8 +53,8 @@ const PAD = 6;
 const GAP_RATIO = 0.08; // separación entre columnas, relativa al ancho de carta
 const ROW_GAP_RATIO = 0.14; // separación entre filas, relativa al alto de carta
 const FAN_RIGHT_RATIO = 0.26; // desplazamiento del abanico horizontal (waste de a 3)
-/** Cartas solapadas que una columna tiene que poder mostrar sin comprimir. */
-const PLANNED_STRIPS = 5;
+/** Cartas solapadas que una columna tiene que poder mostrar sin comprimir, si el layout no dice. */
+const DEFAULT_FAN_DEPTH = 5;
 
 /** Ancho de carta que entra a lo ancho y a lo alto de la mesa. */
 export function fitCardWidth(layout: LayoutDescriptor, p: GeometryParams): number {
@@ -63,7 +63,9 @@ export function fitCardWidth(layout: LayoutDescriptor, p: GeometryParams): numbe
   const rows = new Set(layout.slots.map((s) => s.row)).size;
   const fanned = layout.slots.some((s) => s.fan === 'down');
   const heightUnits =
-    rows + (rows - 1) * ROW_GAP_RATIO + (fanned ? PLANNED_STRIPS * p.stripFull : 0);
+    rows +
+    (rows - 1) * ROW_GAP_RATIO +
+    (fanned ? (layout.fanDepth ?? DEFAULT_FAN_DEPTH) * p.stripFull : 0);
   const byHeight = (p.height - 2 * PAD) / (heightUnits * CARD_RATIO);
   return Math.max(16, Math.floor(Math.min(byWidth, byHeight, p.maxCardWidth ?? 130)));
 }

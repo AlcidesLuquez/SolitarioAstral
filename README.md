@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 4** — Klondike jugable en el navegador. El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 5** — Klondike y FreeCell jugables. El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -110,6 +110,19 @@ son Т/В/Д/К en lugar de A/J/Q/K.
   tiara lunar (Oráculo), K = corona de astas (Rey del bosque).
 - **Fuentes OFL autoalojadas** con subconjuntos latino y cirílico: Cormorant (títulos) y Fira Sans
   Condensed (índices y UI). Licencias en `src/design/fonts`.
+
+### FreeCell (`src/engine/variants/freecell`)
+
+- **Opciones**: `{ freeCells: 0..4 }`, por defecto 4. Más de 4 no entran en la fila superior
+  junto a las fundaciones.
+- **Reparto**: 8 columnas boca arriba; las 4 primeras con 7 cartas y las 4 últimas con 6.
+- **Reglas**:
+  - En las columnas se construye alternando color; cualquier carta va a una columna vacía.
+  - Cada celda guarda una sola carta.
+  - No se bajan cartas de la fundación.
+- **Supermove**: `(celdas libres + 1) × 2^(columnas vacías)`. Si el destino es una columna vacía,
+  esa columna no cuenta.
+- **`autoMoves`**: misma regla conservadora que Klondike (`variants/shared/foundation.ts`).
 
 ## Interfaz (`src/ui`)
 
