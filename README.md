@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 1** — núcleo del motor. El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 2** — Klondike (motor, sin UI todavía). El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -43,7 +43,9 @@ tests/                tests del motor, espejando src/engine
 
 Toda la app tiene que estar en **español** y en **ruso**. Para eso, el motor no contiene textos
 para el usuario: los errores y estados se devuelven como códigos (`illegal-move`,
-`invalid-value`…) y la UI los traduce con diccionarios tipados (llegan en la Fase 4).
+`invalid-value`…) y la UI los traduce con diccionarios tipados (llegan en la Fase 4). El idioma se detecta del
+dispositivo (español por defecto) y se puede cambiar a mano. En ruso, los índices de las cartas
+son Т/В/Д/К en lugar de A/J/Q/K.
 
 ## Motor (`src/engine/core`)
 
@@ -62,6 +64,29 @@ para el usuario: los errores y estados se devuelven como códigos (`illegal-move
   `createRegistry`. `play()` valida el move y lo registra en el historial; un move ilegal no
   cambia nada.
 - **Notación para tests**: `AH`, `10S`/`TS`, `#7C` (boca abajo), `KH.1` (segunda copia).
+
+## Variantes
+
+### Klondike (`src/engine/variants/klondike`)
+
+- **Opciones**: `{ draw: 1 | 3, redeals: number | 'unlimited' }`. Por defecto se roba de a 1 con
+  redeals ilimitados; los redeals numéricos van de 0 a 99.
+- **Moves**:
+  - `draw`: roba del stock. De a 3, la última robada queda arriba.
+  - `recycle`: vuelve el waste al stock y consume un redeal.
+  - `move { from, to, count }`: mueve cartas entre waste, fundaciones y tableau.
+- **Reglas**:
+  - En el tableau se construye descendente, alternando color.
+  - Solo un Rey, o una escalera que empieza en Rey, va a una columna vacía.
+  - Cualquier As abre una fundación vacía.
+  - Se puede bajar una carta de la fundación al tableau.
+  - La carta boca abajo que queda destapada se da vuelta sola, en el mismo move: deshacer la
+    vuelve a tapar.
+- **El reparto no depende de las opciones**: la misma semilla da la misma mano con robo de a 1 o
+  de a 3.
+- **`autoMoves` conservador**: una carta sube sola solo si es As o 2, o si las dos fundaciones del
+  color opuesto ya tienen el rango anterior. Así nunca se lleva una carta que haga falta en el
+  tableau.
 
 ## Decisiones de tooling
 

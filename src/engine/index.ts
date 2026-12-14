@@ -5,3 +5,4 @@
  * No contiene textos para el usuario: devuelve códigos que la UI traduce (es / ru).
  */
 export * from './core';
+export * from './variants';
