@@ -155,6 +155,11 @@ son Т/В/Д/К en lugar de A/J/Q/K.
     secretos se ven como «Logro secreto» hasta tenerlos.
   - Al completar una constelación, se dibuja sobre la mesa unos segundos (con la victoria, o al
     cerrar la portada si se completó con el progreso guardado).
+- **Cielo vivo** (`skyBackdrop` en `sky.ts`): las cuatro constelaciones están escondidas en el
+  fondo de la mesa y de la portada, una en cada esquina. Sin logros, sus estrellas se ven como
+  las demás del mosaico y no hay líneas. Cada logro enciende su estrella (titila suave) y dos
+  vecinas encendidas se unen; una constelación completa se vuelve dorada. El mosaico
+  `table-sky.svg` ya no trae líneas fijas.
 - El plan completo de la 2.0 está en [PLAN-V2.md](PLAN-V2.md).
 
 ## Interfaz (`src/ui`)

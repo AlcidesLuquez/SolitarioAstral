@@ -174,3 +174,67 @@ export function constellationSvg(
   if (!options.onSelect) svg.setAttribute('aria-hidden', 'true');
   return svg;
 }
+
+/**
+ * Dónde va cada constelación en el fondo de la mesa y de la portada (en % de la pantalla).
+ * Al principio sus estrellas se ven como las demás del cielo; cada logro enciende la suya, y
+ * dos vecinas encendidas se unen con una línea. Así el cielo se va "llenando" con el progreso.
+ */
+const BACKDROP_PLACES: Readonly<Record<ConstellationId, Readonly<Record<string, string>>>> = {
+  seed: { left: '3%', top: '7%' },
+  moon: { right: '3%', top: '9%' },
+  branch: { left: '2%', bottom: '7%' },
+  root: { right: '3%', bottom: '9%' },
+};
+
+/** Fondo vivo: las cuatro constelaciones de logros escondidas en el cielo. */
+export function skyBackdrop(
+  constellations: readonly ConstellationProgress[],
+  unlocked: Readonly<Record<string, string>>,
+): HTMLElement {
+  const layer = document.createElement('div');
+  layer.className = 'sky-backdrop';
+  layer.setAttribute('aria-hidden', 'true');
+  for (const progress of constellations) {
+    const shape = SHAPES[progress.id];
+    const place = document.createElement('div');
+    place.className = progress.complete ? 'sky-backdrop__place is-complete' : 'sky-backdrop__place';
+    for (const [side, value] of Object.entries(BACKDROP_PLACES[progress.id])) {
+      place.style.setProperty(side, value);
+    }
+    const svg = svgEl('svg', { viewBox: `0 0 ${String(SKY_WIDTH)} ${String(SKY_HEIGHT)}` });
+    const lit = progress.achievements.map((a) => a.id in unlocked);
+    // Solo se dibujan las líneas entre estrellas encendidas: sin progreso no hay ninguna.
+    for (const [a, b] of shape.edges) {
+      const from = shape.stars[a];
+      const to = shape.stars[b];
+      if (!from || !to || lit[a] !== true || lit[b] !== true) continue;
+      svg.appendChild(
+        svgEl('line', {
+          class: 'sky-backdrop__line',
+          x1: String(from[0]),
+          y1: String(from[1]),
+          x2: String(to[0]),
+          y2: String(to[1]),
+        }),
+      );
+    }
+    shape.stars.forEach(([x, y], i) => {
+      const at = `translate(${String(x)} ${String(y)})`;
+      svg.appendChild(
+        lit[i] === true
+          ? svgEl('path', {
+              class: 'sky-backdrop__star is-lit',
+              transform: at,
+              // Desfase del titileo para que no parpadeen todas juntas.
+              style: `animation-delay: -${String((i * 0.9) % 4)}s`,
+              d: 'M0 -2.6 Q0.4 -0.4 2.6 0 Q0.4 0.4 0 2.6 Q-0.4 0.4 -2.6 0 Q-0.4 -0.4 0 -2.6 Z',
+            })
+          : svgEl('circle', { class: 'sky-backdrop__star', transform: at, r: '0.7' }),
+      );
+    });
+    place.appendChild(svg);
+    layer.appendChild(place);
+  }
+  return layer;
+}

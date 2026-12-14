@@ -1016,3 +1016,59 @@ body {
     transition: none;
   }
 }
+
+/* ---------- Fondo vivo: constelaciones de logros en el cielo ---------- */
+.app {
+  position: relative;
+  isolation: isolate;
+}
+.sky-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sky-backdrop__place {
+  position: absolute;
+  width: clamp(130px, 26vw, 280px);
+}
+.sky-backdrop__place svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+/* Apagada: igual que las estrellas del mosaico. */
+.sky-backdrop__star {
+  fill: var(--table-star);
+  opacity: var(--table-star-opacity);
+}
+.sky-backdrop__star.is-lit {
+  fill: var(--night-star);
+  opacity: 0.9;
+  filter: drop-shadow(0 0 1.2px var(--night-star));
+  animation: sky-twinkle 4s ease-in-out infinite;
+}
+.sky-backdrop__line {
+  stroke: var(--night-star);
+  stroke-opacity: 0.22;
+  stroke-width: 0.5;
+}
+.sky-backdrop__place.is-complete .sky-backdrop__line {
+  stroke-opacity: 0.4;
+}
+.sky-backdrop__place.is-complete .sky-backdrop__star.is-lit {
+  fill: var(--accent-gold-bright);
+  filter: drop-shadow(0 0 1.6px var(--accent-gold-bright));
+}
+@keyframes sky-twinkle {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-backdrop__star.is-lit {
+    animation: none;
+  }
+}

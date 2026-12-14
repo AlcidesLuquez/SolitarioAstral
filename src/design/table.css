@@ -1,7 +1,8 @@
 /*
- * Mesa: cielo nocturno profundo que baja hacia el musgo, con estrellas y constelaciones tenues
- * en mosaico. Los colores de table-sky.svg replican --table-star y --table-line (un SVG usado
- * como imagen de fondo no puede leer variables CSS).
+ * Mesa: cielo nocturno profundo que baja hacia el musgo, con estrellas sueltas en mosaico. Las
+ * constelaciones no están en el mosaico: son las de los logros (src/ui/sky.ts), que se encienden
+ * y se unen a medida que se consiguen. El color de table-sky.svg replica --table-star (un SVG
+ * usado como imagen de fondo no puede leer variables CSS).
  */
 .table {
   background-color: var(--table-bg-mid);

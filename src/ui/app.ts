@@ -54,7 +54,7 @@ import {
   type Progress,
 } from '../pwa/progress';
 import { ACHIEVEMENT_TEXT, achievementText } from './i18n/achievements';
-import { constellationSvg } from './sky';
+import { constellationSvg, skyBackdrop } from './sky';
 
 /** Claves de almacenamiento (con el prefijo versionado de `storage.ts`). */
 const KEY_GAME = 'game';
@@ -152,6 +152,8 @@ export class App {
   private recentUnlocks: readonly string[] = [];
   /** Logros desbloqueados al abrir (por progreso anterior): se avisan al cerrar la portada. */
   private startupUnlocks: readonly string[] = [];
+  /** Fondo vivo: las constelaciones de logros en el cielo de la mesa. */
+  private skyLayer: HTMLElement = el('div', 'sky-backdrop');
   /** Estado de la partida para estadísticas y reloj (se guarda junto con los moves). */
   private counted = false;
   private recordedWin = false;
@@ -187,6 +189,8 @@ export class App {
     const boardHost = el('main', 'board-host');
     const nav = el('nav', 'controls');
     root.append(status, boardHost, nav, this.sheet, this.help, this.victory, this.cover);
+    root.prepend(this.skyLayer);
+    this.refreshSky();
     this.statusBadge.type = 'button';
     this.statusBadge.addEventListener('click', () => {
       this.openHelp(this.session.variantId);
@@ -325,8 +329,17 @@ export class App {
     if (ids.length > 0) {
       this.progress = unlock(this.progress, ids, localDay(new Date()));
       this.store.write(KEY_PROGRESS, this.progress);
+      this.refreshSky();
     }
     return ids;
+  }
+
+  /** Redibuja el fondo con las estrellas encendidas según los logros. */
+  private refreshSky(): void {
+    const unlocked = this.progress.unlocked;
+    const next = skyBackdrop(constellationProgress(unlocked), unlocked);
+    this.skyLayer.replaceWith(next);
+    this.skyLayer = next;
   }
 
   /** Registra la partida (ganada o abandonada) y evalúa los logros. */

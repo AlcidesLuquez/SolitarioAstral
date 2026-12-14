@@ -8,7 +8,7 @@ import { formatDuration, splitPlayTime, summarizeStats, type StatsTable } from '
 import { ACHIEVEMENTS, constellationProgress, type ConstellationId } from '../pwa/achievements';
 import type { Translator } from './i18n';
 import type { AchievementText } from './i18n/achievements';
-import { constellationSvg } from './sky';
+import { constellationSvg, skyBackdrop } from './sky';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -291,26 +291,28 @@ export function renderCover(
   model: CoverModel,
   actions: CoverActions,
 ): void {
+  // El mismo cielo vivo que la mesa, detrás de la portada.
+  const sky = (): HTMLElement => skyBackdrop(constellationProgress(model.unlocked), model.unlocked);
   const showMenu = (): void => {
     const body = el('div', 'cover__body');
     body.append(
       title(model),
       menuView(model, actions, { stats: showStats, achievements: showAchievements }),
     );
-    dialog.replaceChildren(body);
+    dialog.replaceChildren(sky(), body);
     dialog.querySelector<HTMLButtonElement>('.button--primary')?.focus();
   };
   const showStats = (): void => {
     const body = el('div', 'cover__body');
     body.append(statsView(model, showMenu));
-    dialog.replaceChildren(body);
+    dialog.replaceChildren(sky(), body);
     dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
     dialog.scrollTop = 0;
   };
   const showAchievements = (): void => {
     const body = el('div', 'cover__body cover__body--wide');
     body.append(achievementsView(model, showMenu));
-    dialog.replaceChildren(body);
+    dialog.replaceChildren(sky(), body);
     dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
     dialog.scrollTop = 0;
   };
