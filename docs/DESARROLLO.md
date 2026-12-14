@@ -134,6 +134,21 @@ son Т/В/Д/К en lugar de A/J/Q/K.
   - Una escalera K→A del mismo palo se retira sola a la fundación, también al repartir.
 - **Desempate al tocar**: entre columnas se prefiere la del mismo palo.
 
+## Progreso y logros (v2, `src/pwa/progress.ts` y `achievements.ts`)
+
+- **Registro** (`progress`): las últimas 30 partidas ganadas o abandonadas, con juego, opciones,
+  semilla, práctica, movimientos, tiempo, deshacer, pistas y día local (`AAAA-MM-DD`).
+- **Logros**: un catálogo de funciones puras agrupadas en cuatro constelaciones (Semilla, Raíz,
+  Rama y Luna). `evaluateAchievements` recibe la partida recién terminada, las estadísticas y el
+  registro, y devuelve los logros nuevos.
+  - Los acumulativos (victorias, rachas, horas) se evalúan también al abrir la app, así cuenta
+    lo jugado en la 1.x.
+  - Los de destreza (sin deshacer, sin pistas, opciones difíciles) miran solo la partida ganada.
+  - Los secretos no dicen cómo se consiguen hasta tenerlos (fase 2).
+- La partida guardada lleva la cuenta de deshacer y pistas, así no se pierde al retomarla.
+- Los textos están en `src/ui/i18n/achievements.ts`; un test exige los dos idiomas.
+- El plan completo de la 2.0 está en [PLAN-V2.md](PLAN-V2.md).
+
 ## Interfaz (`src/ui`)
 
 - **Portada** (`cover.ts`): un `<dialog>` a pantalla completa al abrir la app, con el título

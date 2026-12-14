@@ -58,6 +58,8 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   statsTotalPlayTime: 'Всего времени в игре',
   playTimeHours: '{h} ч {m} мин',
   playTimeMinutes: '{m} мин',
+  newAchievement: '✦ Новое достижение: {names}',
+  newAchievements: '✦ Новые достижения: {names}',
   hint: 'Подсказка',
   complete: 'Завершить',
   noMoves: 'Ходов больше нет',

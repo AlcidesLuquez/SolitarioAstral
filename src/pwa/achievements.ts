@@ -1,0 +1,214 @@
+/**
+ * Logros (v2), agrupados en constelaciones. Cada uno se evalúa con una función pura sobre la
+ * partida recién terminada (si la hay), las estadísticas y el registro de partidas.
+ * Los acumulativos se pueden cumplir sin partida (al abrir la app con progreso de la 1.x).
+ */
+import type { GameRecord } from './progress';
+import type { StatsTable } from './stats';
+import { isRecord } from './storage';
+
+/** Constelaciones: el orden es el del cielo de la portada. */
+export const CONSTELLATIONS = ['seed', 'root', 'branch', 'moon'] as const;
+export type ConstellationId = (typeof CONSTELLATIONS)[number];
+
+export interface AchievementContext {
+  /** La partida que acaba de terminar o abandonarse; null al evaluar al abrir la app. */
+  readonly record: GameRecord | null;
+  readonly stats: StatsTable;
+  readonly journal: readonly GameRecord[];
+}
+
+export interface Achievement {
+  readonly id: string;
+  readonly constellation: ConstellationId;
+  /** Secreto: en el cielo no se dice cómo se consigue hasta tenerlo. */
+  readonly secret: boolean;
+  readonly check: (ctx: AchievementContext) => boolean;
+}
+
+const HOUR_MS = 3_600_000;
+
+/** Suma un campo de las estadísticas de un juego (o de todos), separando la práctica. */
+function sumStats(
+  stats: StatsTable,
+  field: 'won' | 'played' | 'playTimeMs',
+  filter: { variant?: string; practice?: boolean } = {},
+): number {
+  let total = 0;
+  for (const [key, s] of Object.entries(stats)) {
+    const parts = key.split('|');
+    if (filter.variant !== undefined && parts[0] !== filter.variant) continue;
+    if (filter.practice !== undefined && parts.includes('practice') !== filter.practice) continue;
+    total += s[field];
+  }
+  return total;
+}
+
+function bestStreak(stats: StatsTable): number {
+  return Object.values(stats).reduce((best, s) => Math.max(best, s.bestStreak), 0);
+}
+
+function option(record: GameRecord, name: string): unknown {
+  return isRecord(record.options) ? record.options[name] : undefined;
+}
+
+/** La partida recién terminada es una victoria que cumple `test`. */
+function wonWith(test: (r: GameRecord) => boolean): (ctx: AchievementContext) => boolean {
+  return ({ record }) => record !== null && record.won && test(record);
+}
+
+function wonIn(variant: string): (ctx: AchievementContext) => boolean {
+  return ({ stats }) => sumStats(stats, 'won', { variant }) > 0;
+}
+
+export const ACHIEVEMENTS: readonly Achievement[] = [
+  // La semilla: primeros pasos.
+  {
+    id: 'first-win',
+    constellation: 'seed',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'won') > 0,
+  },
+  { id: 'first-klondike', constellation: 'seed', secret: false, check: wonIn('klondike') },
+  { id: 'first-spider', constellation: 'seed', secret: false, check: wonIn('spider') },
+  { id: 'first-freecell', constellation: 'seed', secret: false, check: wonIn('freecell') },
+  {
+    id: 'first-practice',
+    constellation: 'seed',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'won', { practice: true }) > 0,
+  },
+
+  // La raíz: constancia.
+  {
+    id: 'wins-10',
+    constellation: 'root',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'won') >= 10,
+  },
+  {
+    id: 'wins-50',
+    constellation: 'root',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'won') >= 50,
+  },
+  {
+    id: 'wins-100',
+    constellation: 'root',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'won') >= 100,
+  },
+  {
+    id: 'streak-3',
+    constellation: 'root',
+    secret: false,
+    check: ({ stats }) => bestStreak(stats) >= 3,
+  },
+  {
+    id: 'streak-7',
+    constellation: 'root',
+    secret: false,
+    check: ({ stats }) => bestStreak(stats) >= 7,
+  },
+  {
+    id: 'time-1h',
+    constellation: 'root',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'playTimeMs') >= HOUR_MS,
+  },
+  {
+    id: 'time-10h',
+    constellation: 'root',
+    secret: false,
+    check: ({ stats }) => sumStats(stats, 'playTimeMs') >= 10 * HOUR_MS,
+  },
+
+  // La rama: destreza.
+  { id: 'no-undo', constellation: 'branch', secret: false, check: wonWith((r) => r.undos === 0) },
+  { id: 'no-hint', constellation: 'branch', secret: false, check: wonWith((r) => r.hints === 0) },
+  {
+    id: 'klondike-draw3',
+    constellation: 'branch',
+    secret: false,
+    check: wonWith((r) => r.variant === 'klondike' && option(r, 'draw') === 3),
+  },
+  {
+    id: 'klondike-swift',
+    constellation: 'branch',
+    secret: false,
+    check: wonWith((r) => r.variant === 'klondike' && r.timeMs < 3 * 60_000),
+  },
+  {
+    id: 'spider-2',
+    constellation: 'branch',
+    secret: false,
+    check: wonWith((r) => r.variant === 'spider' && option(r, 'suits') === 2),
+  },
+  {
+    id: 'spider-4',
+    constellation: 'branch',
+    secret: false,
+    check: wonWith((r) => r.variant === 'spider' && option(r, 'suits') === 4),
+  },
+  {
+    id: 'freecell-frugal',
+    constellation: 'branch',
+    secret: false,
+    check: wonWith((r) => r.variant === 'freecell' && r.moves <= 90),
+  },
+  {
+    id: 'freecell-0',
+    constellation: 'branch',
+    secret: false,
+    check: wonWith((r) => r.variant === 'freecell' && option(r, 'freeCells') === 0),
+  },
+
+  // La luna: curiosidades (las secretas no dicen cómo se consiguen).
+  {
+    id: 'practice-all',
+    constellation: 'moon',
+    secret: false,
+    check: ({ stats }) =>
+      ['klondike', 'spider', 'freecell'].every(
+        (variant) => sumStats(stats, 'won', { variant, practice: true }) > 0,
+      ),
+  },
+  {
+    id: 'pure',
+    constellation: 'moon',
+    secret: true,
+    check: wonWith((r) => r.undos === 0 && r.hints === 0 && !r.practice),
+  },
+  {
+    id: 'patience',
+    constellation: 'moon',
+    secret: true,
+    check: wonWith((r) => r.undos >= 20),
+  },
+  {
+    id: 'marathon',
+    constellation: 'moon',
+    secret: true,
+    check: wonWith((r) => r.timeMs >= 30 * 60_000),
+  },
+  {
+    id: 'three-in-a-day',
+    constellation: 'moon',
+    secret: true,
+    check: ({ record, journal }) => {
+      if (!record?.won) return false;
+      const games = new Set(
+        journal.filter((r) => r.won && r.day === record.day).map((r) => r.variant),
+      );
+      return ['klondike', 'spider', 'freecell'].every((v) => games.has(v));
+    },
+  },
+];
+
+/** Logros que se cumplen ahora y todavía no estaban desbloqueados, en el orden del catálogo. */
+export function evaluateAchievements(
+  ctx: AchievementContext,
+  unlocked: Readonly<Record<string, string>>,
+): readonly string[] {
+  return ACHIEVEMENTS.filter((a) => !(a.id in unlocked) && a.check(ctx)).map((a) => a.id);
+}

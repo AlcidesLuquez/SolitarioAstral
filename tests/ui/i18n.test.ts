@@ -4,6 +4,8 @@ import { es } from '../../src/ui/i18n/es';
 import { ru } from '../../src/ui/i18n/ru';
 import { HELP, helpFor } from '../../src/ui/i18n/help';
 import { variantRegistry } from '../../src/engine';
+import { ACHIEVEMENTS, CONSTELLATIONS } from '../../src/pwa/achievements';
+import { ACHIEVEMENT_TEXT } from '../../src/ui/i18n/achievements';
 
 describe('i18n', () => {
   it('detecta ruso si el dispositivo lo tiene entre sus idiomas; si no, español', () => {
@@ -59,5 +61,17 @@ describe('i18n', () => {
     expect(createTranslator('ru').t('victoryBody', { ...params, moves: '3 хода' })).toBe(
       'Решено за 3 хода · 1:05',
     );
+  });
+
+  it('cada logro y constelación tiene nombre y descripción en los dos idiomas', () => {
+    for (const locale of ['es', 'ru'] as const) {
+      const text = ACHIEVEMENT_TEXT[locale];
+      for (const c of CONSTELLATIONS) expect(text.constellations[c]).toBeTruthy();
+      for (const a of ACHIEVEMENTS) {
+        expect(text.achievements[a.id]?.name, `${locale} ${a.id}`).toBeTruthy();
+        expect(text.achievements[a.id]?.desc, `${locale} ${a.id}`).toBeTruthy();
+      }
+      expect(Object.keys(text.achievements).sort()).toEqual(ACHIEVEMENTS.map((a) => a.id).sort());
+    }
   });
 });

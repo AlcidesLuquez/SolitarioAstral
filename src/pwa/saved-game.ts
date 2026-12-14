@@ -17,6 +17,13 @@ export interface SavedGame {
   readonly recordedWin: boolean;
   /** La mano se verificó como ganable antes de repartirla. */
   readonly verified: boolean;
+  /** Veces que se deshizo y pistas pedidas (para los logros). */
+  readonly undos: number;
+  readonly hints: number;
+}
+
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
 }
 
 /** Valida la forma de un guardado leído de almacenamiento; null si no sirve. */
@@ -33,6 +40,8 @@ export function parseSavedGame(value: unknown): SavedGame | null {
     counted,
     recordedWin,
     verified,
+    undos,
+    hints,
   } = value;
   if (typeof variant !== 'string' || typeof seed !== 'string') return null;
   if (!Array.isArray(moves) || typeof cursor !== 'number') return null;
@@ -55,5 +64,7 @@ export function parseSavedGame(value: unknown): SavedGame | null {
     counted: counted === true,
     recordedWin: recordedWin === true,
     verified: verified === true,
+    undos: count(undos),
+    hints: count(hints),
   };
 }

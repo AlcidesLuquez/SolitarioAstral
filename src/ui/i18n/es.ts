@@ -56,6 +56,8 @@ export const es = {
   statsTotalPlayTime: 'Tiempo total de juego',
   playTimeHours: '{h} h {m} min',
   playTimeMinutes: '{m} min',
+  newAchievement: '✦ Logro nuevo: {names}',
+  newAchievements: '✦ Logros nuevos: {names}',
   hint: 'Pista',
   complete: 'Completar',
   noMoves: 'No quedan movimientos',

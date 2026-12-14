@@ -39,11 +39,22 @@ import {
   type StatsTable,
 } from '../pwa/stats';
 import type { KeyValueStore } from '../pwa/storage';
+import { evaluateAchievements } from '../pwa/achievements';
+import {
+  addRecord,
+  localDay,
+  parseProgress,
+  unlock,
+  type GameRecord,
+  type Progress,
+} from '../pwa/progress';
+import { achievementText } from './i18n/achievements';
 
 /** Claves de almacenamiento (con el prefijo versionado de `storage.ts`). */
 const KEY_GAME = 'game';
 const KEY_SETTINGS = 'settings';
 const KEY_STATS = 'stats';
+const KEY_PROGRESS = 'progress';
 
 /** Tiempo máximo para encontrar una mano ganable; después se reparte una sin verificar. */
 const WINNABLE_TIME_LIMIT_MS = 6000;
@@ -118,6 +129,15 @@ export class App {
   private readonly store: KeyValueStore;
   private settings: Settings;
   private stats: StatsTable;
+  /** Registro de partidas y logros (v2). */
+  private progress: Progress;
+  /** Deshacer y pistas de la partida actual (para los logros). */
+  private undos = 0;
+  private hints = 0;
+  /** Logros que desbloqueó la última victoria (se muestran en el panel). */
+  private recentUnlocks: readonly string[] = [];
+  /** Logros desbloqueados al abrir (por progreso anterior): se avisan al cerrar la portada. */
+  private startupUnlocks: readonly string[] = [];
   /** Estado de la partida para estadísticas y reloj (se guarda junto con los moves). */
   private counted = false;
   private recordedWin = false;
@@ -137,6 +157,7 @@ export class App {
     this.store = store;
     this.settings = parseSettings(store.read(KEY_SETTINGS));
     this.stats = parseStatsTable(store.read(KEY_STATS));
+    this.progress = parseProgress(store.read(KEY_PROGRESS));
     const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
@@ -182,7 +203,7 @@ export class App {
       this.startRandomGame(this.session.variantId, this.session.options);
     });
     this.addControl(nav, 'undo', 'undo', () => {
-      this.step(this.session.undo());
+      this.undo();
     });
     this.addControl(nav, 'redo', 'redo', () => {
       this.step(this.session.redo());
@@ -241,7 +262,8 @@ export class App {
       const key = event.key.toLowerCase();
       if (key !== 'z' && key !== 'y') return;
       event.preventDefault();
-      this.step(key === 'y' || event.shiftKey ? this.session.redo() : this.session.undo());
+      if (key === 'y' || event.shiftKey) this.step(this.session.redo());
+      else this.undo();
     });
 
     // Al pasar a segundo plano se pausa el reloj y se guarda (iOS puede cerrar la app ahí).
@@ -267,7 +289,59 @@ export class App {
     this.updateTexts();
     this.board.render(this.session.state, this.session.layout, 'instant');
     this.updateStatus();
+    // Logros acumulativos que ya se cumplían con el progreso guardado (por ejemplo, de la 1.x).
+    this.startupUnlocks = this.checkAchievements(null);
     this.openCover();
+  }
+
+  private undo(): void {
+    const step = this.session.undo();
+    if (step) this.undos++;
+    this.step(step);
+  }
+
+  /* ---------------- Progreso y logros ---------------- */
+
+  /** Evalúa los logros, guarda los nuevos y los devuelve. */
+  private checkAchievements(record: GameRecord | null): readonly string[] {
+    const ids = evaluateAchievements(
+      { record, stats: this.stats, journal: this.progress.journal },
+      this.progress.unlocked,
+    );
+    if (ids.length > 0) {
+      this.progress = unlock(this.progress, ids, localDay(new Date()));
+      this.store.write(KEY_PROGRESS, this.progress);
+    }
+    return ids;
+  }
+
+  /** Registra la partida (ganada o abandonada) y evalúa los logros. */
+  private finishGame(won: boolean): readonly string[] {
+    const record: GameRecord = {
+      variant: this.session.variantId,
+      options: this.session.options,
+      seed: this.session.seed,
+      practice: this.verified,
+      won,
+      moves: this.session.state.moveCount,
+      timeMs: Math.round(this.currentElapsed()),
+      undos: this.undos,
+      hints: this.hints,
+      day: localDay(new Date()),
+    };
+    this.progress = addRecord(this.progress, record);
+    this.store.write(KEY_PROGRESS, this.progress);
+    return this.checkAchievements(record);
+  }
+
+  /** "✦ Logro nuevo: …" con los nombres en el idioma actual. */
+  private unlockMessage(ids: readonly string[]): string {
+    const names = ids.map((id) => achievementText(this.tr.locale, id).name).join(', ');
+    return this.tr.t(ids.length === 1 ? 'newAchievement' : 'newAchievements', { names });
+  }
+
+  private announceUnlocks(ids: readonly string[]): void {
+    if (ids.length > 0) this.showToast(this.unlockMessage(ids));
   }
 
   /* ---------------- Portada ---------------- */
@@ -299,6 +373,7 @@ export class App {
         },
         newGame: (variantId) => {
           this.cover.close();
+          this.announceStartupUnlocks();
           this.startRandomGame(variantId, this.settings.optionsByVariant[variantId]);
         },
         openOptions: () => {
@@ -310,9 +385,15 @@ export class App {
     );
   }
 
+  private announceStartupUnlocks(): void {
+    this.announceUnlocks(this.startupUnlocks);
+    this.startupUnlocks = [];
+  }
+
   /** Cierra la portada sin elegir partida nueva: retoma la guardada o reparte la de la mesa. */
   private closeCover(): void {
     this.cover.close();
+    this.announceStartupUnlocks();
     const fresh = this.session.state.moveCount === 0;
     if (fresh && !this.session.restored && !this.verified && this.settings.winnableOnly) {
       // Con el modo práctica, la mano de la mesa no está verificada: se busca una.
@@ -415,6 +496,7 @@ export class App {
         const size = state.piles.find((p) => p.id === view.from)?.cards.length ?? 0;
         this.board.showHint(view.from, size - view.count, view.to);
       }
+      this.hints++;
       if (!result.solved) this.showToast(this.tr.t('hintUnsure'));
     });
   }
@@ -436,6 +518,8 @@ export class App {
         this.recordedWin = saved.recordedWin;
         this.verified = saved.verified;
         this.elapsedMs = saved.elapsedMs;
+        this.undos = saved.undos;
+        this.hints = saved.hints;
         this.creditedMs = saved.creditedMs;
         return session;
       }
@@ -496,6 +580,7 @@ export class App {
       this.recordedWin = true;
       const time = this.currentElapsed();
       this.updateStats((stats) => recordWin(stats, time, state.moveCount));
+      this.recentUnlocks = this.finishGame(true);
     }
     this.save();
   }
@@ -519,6 +604,8 @@ export class App {
       counted: this.counted,
       recordedWin: this.recordedWin,
       verified: this.verified,
+      undos: this.undos,
+      hints: this.hints,
     };
     this.store.write(KEY_GAME, saved);
   }
@@ -623,8 +710,15 @@ export class App {
     this.hideVictory();
     // Abandonar una partida empezada y sin ganar corta la racha (en la tabla de esa partida).
     this.creditPlayTime();
-    if (this.counted && !this.recordedWin) this.updateStats(recordLoss);
+    let abandonedUnlocks: readonly string[] = [];
+    if (this.counted && !this.recordedWin) {
+      this.updateStats(recordLoss);
+      abandonedUnlocks = this.finishGame(false);
+    }
     this.verified = verified;
+    this.undos = 0;
+    this.hints = 0;
+    this.recentUnlocks = [];
     this.counted = false;
     this.recordedWin = false;
     this.elapsedMs = 0;
@@ -642,6 +736,7 @@ export class App {
     });
     this.board.render(this.session.state, this.session.layout, 'deal');
     this.updateStatus();
+    this.announceUnlocks(abandonedUnlocks);
     // Primera partida de práctica de cada juego: las reglas y consejos se abren solos.
     if (verified && !this.settings.helpSeen.includes(variantId)) {
       this.saveSettings({ helpSeen: [...this.settings.helpSeen, variantId] });
@@ -737,6 +832,10 @@ export class App {
       tr.t('victoryStreak', { n: String(stats.streak) }),
       tr.t('victoryWins', { won: String(stats.won), played: String(stats.played) }),
     ].join(' · ');
+    const unlocks =
+      this.recentUnlocks.length > 0
+        ? el('p', 'victory__unlocks', this.unlockMessage(this.recentUnlocks))
+        : null;
     const actions = el('div', 'victory__actions');
     const again = el('button', 'button button--primary', tr.t('startNew'));
     again.type = 'button';
@@ -752,7 +851,9 @@ export class App {
     actions.append(again, look);
     const panel = el('div', 'victory__panel');
     panel.setAttribute('role', 'status');
-    panel.append(title, body, details, actions);
+    panel.append(title, body, details);
+    if (unlocks) panel.appendChild(unlocks);
+    panel.appendChild(actions);
     this.victory.replaceChildren(panel);
     this.victory.classList.add('is-open');
     again.focus();

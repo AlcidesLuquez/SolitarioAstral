@@ -109,3 +109,12 @@ puede revertir: indicar cuál y se ajusta.
 | 59  | (Pedido del usuario) Portada al abrir la app: continuar, nueva partida por juego, Opciones y Estadísticas. No aparece al volver del segundo plano, solo al abrir.                                                                                                         | Mostrarla solo sin partida guardada; una pantalla de título que se cierra con un toque.    |
 | 60  | (Pedido del usuario) Las estadísticas salen de Opciones y viven solo en la portada, sumadas por juego (las opciones se juntan; la práctica va aparte). Opciones tiene un enlace a la portada. Se dejó de mostrar la racha actual: sumada entre opciones no tiene sentido. | Seguir mostrándolas por combinación de opciones.                                           |
 | 61  | (Pedido del usuario) Tiempo total jugado por juego y en total, en horas y minutos. Cuenta todas las partidas, ganadas o no, con el mismo reloj de la partida (pausado en segundo plano).                                                                                  | Contar solo el tiempo de las partidas ganadas; mostrar la hora del día.                    |
+
+## Versión 2.0 (rama `v2.0`)
+
+| #   | Decisión                                                                                                                                                 | Alternativas                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 62  | (Pedido del usuario) La 2.0 se hace en la rama `v2.0`, una fase por vez, según [PLAN-V2.md](PLAN-V2.md). `main` sigue publicando la 1.x.                 | Publicar cada fase en `main` a medida que sale. |
+| 63  | Progreso y logros en una clave nueva (`progress`), sin tocar la forma de las claves de la 1.x: no hace falta migrar.                                     | Subir el prefijo a `solitario:v2:` y migrar.    |
+| 64  | 25 logros en 4 constelaciones; 4 son secretos. Los acumulativos salen de las estadísticas (cuentan lo de la 1.x); los de destreza, de la partida ganada. | Logros solo desde la 2.0; logros por puntaje.   |
+| 65  | Se cuentan deshacer y pistas por partida; una pista cuenta cuando se muestra en la mesa.                                                                 | Contar el toque al botón aunque no haya pista.  |
