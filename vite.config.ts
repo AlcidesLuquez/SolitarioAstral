@@ -4,6 +4,8 @@ import { defineConfig, type Plugin } from 'vite';
 const SW_FILE = 'sw.js';
 const PLACEHOLDER = '__PRECACHE_MANIFEST__';
 /** Archivos de `public/` (Vite los copia tal cual: no pasan por el bundle). Mantener al día. */
+// Las pantallas de inicio de iOS (public/splash, 3,6 MB) no se precachean: iOS las pide al
+// instalar la app, y precacharlas haría pesar 24 imágenes en cada iPhone.
 const PUBLIC_FILES = [
   'manifest.webmanifest',
   'icons/icon.svg',

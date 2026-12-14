@@ -35,6 +35,8 @@
   --night: #14204a;
   --night-deep: #0c1533;
   --night-star: #f3dc9a;
+  /* Corazón sobre fondo nocturno (pantalla de inicio): rosa cálido, legible sobre --night. */
+  --heart-on-night: #d4687a;
 
   /* Pilas vacías: contorno rúnico tenue. */
   --slot-outline: #c9b68a;
@@ -75,6 +77,9 @@
   --shadow-card-lifted: 0 6px 14px rgb(0 0 0 / 0.4), 0 2px 4px rgb(0 0 0 / 0.3);
   --glow-legal-target: 0 0 0 2px var(--accent-gold-bright), 0 0 12px rgb(217 180 94 / 0.55);
   --glow-hint: 0 0 0 2px var(--night-star), 0 0 16px rgb(243 220 154 / 0.7);
+  /* Teclado: cursor (anillo claro) y cartas levantadas (resplandor dorado). */
+  --kbd-cursor: 0 0 0 3px var(--night-star), 0 0 0 5px rgb(0 0 0 / 0.55);
+  --kbd-selected: 0 0 0 3px var(--accent-gold-bright), 0 0 18px rgb(217 180 94 / 0.75);
 
   /* Espaciado y controles */
   --space-1: 4px;

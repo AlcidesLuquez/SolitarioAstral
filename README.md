@@ -158,6 +158,20 @@ son Т/В/Д/К en lugar de A/J/Q/K.
 - **iOS**: `100dvh`, `safe-area-inset`, sin zoom por doble toque, sin rebote ni callout,
   objetivos táctiles de 44px y campos de 16px.
 
+### Teclado
+
+| Tecla                         | Acción                                                     |
+| ----------------------------- | ---------------------------------------------------------- |
+| Flechas                       | Mover el cursor (dentro de una columna, carta por carta)   |
+| Enter                         | Jugar la carta señalada, como un toque (en el mazo, robar) |
+| Espacio                       | Levantar cartas; con cartas levantadas, soltarlas          |
+| Esc                           | Cancelar (o esconder el cursor)                            |
+| H                             | Pista                                                      |
+| Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y | Deshacer / rehacer                                         |
+
+La navegación es pura (`src/ui/keyboard-nav.ts`, con tests); `keyboard.ts` la conecta. El
+cursor se anuncia por una región `aria-live` para lectores de pantalla.
+
 ### Ayudas y preferencias
 
 - **Pista** (barra de controles):
@@ -240,6 +254,14 @@ manos que el solver verificó como ganables, y sus estadísticas se llevan apart
   - Una partida cuenta como jugada desde el primer move.
   - Empezar otra sin ganar corta la racha.
   - El tiempo corre desde el primer move y se pausa con la app en segundo plano.
+
+### Pantalla de inicio de iOS
+
+`src/design/splash/splash.html` ("Cartas con Diana ♥" / «Карты с Дианой ♥») se renderiza con
+`node scripts/render-splash.js` en `public/splash/`: 12 tamaños de iPhone, vertical y
+horizontal. El script imprime las etiquetas `<link rel="apple-touch-startup-image">` que van en
+`index.html`. Si sale un iPhone con otra pantalla, se agrega a `DEVICES` y se vuelve a correr.
+Las imágenes no se precachean: iOS las pide al instalar.
 
 ### Regenerar íconos
 

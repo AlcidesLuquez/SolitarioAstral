@@ -94,3 +94,12 @@ puede revertir: indicar cuál y se ajusta.
 | 49  | Sin pantalla de inicio (splash) específica de iOS: iOS pide una imagen por tamaño de pantalla. Se usa el fondo del manifest.                                 | Generar las imágenes `apple-touch-startup-image` (unas 10).          |
 | 50  | Workflow con check + build en cada push y PR; publica solo desde `main`. Las actions, en la última versión mayor fijada por SHA.                             | Publicar en una rama `gh-pages`.                                     |
 | 51  | Se publican los sourcemaps (`sourcemap: true`), útiles para depurar; no se precachean.                                                                       | No generarlos en producción.                                         |
+
+## Después de la fase 9 (pedidos del usuario)
+
+| #   | Decisión                                                                                                                                                                                             | Alternativas                                                   |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 52  | Pantalla de inicio de iOS "Cartas con Diana ♥" bilingüe (español arriba, ruso abajo) en una sola imagen: iOS elige la imagen por tamaño, no por idioma. Reemplaza la #49.                            | Una imagen por idioma (iOS no permite elegirla); solo español. |
+| 53  | El "<3" se dibuja como un corazón rosa (`--heart-on-night`), no como texto.                                                                                                                          | Escribir "<3" literal.                                         |
+| 54  | 24 imágenes (12 tamaños de iPhone, vertical y horizontal), 3,6 MB en `public/splash`, sin precachear.                                                                                                | Solo vertical (12); precachearlas (pesa en cada iPhone).       |
+| 55  | Teclado: flechas mueven un cursor; Enter juega como un toque; Espacio levanta y suelta; Esc cancela; H pista; Ctrl+Z / Ctrl+Y. El cursor aparece con la primera tecla y se esconde al tocar la mesa. | Atajos por número de columna; Tab entre pilas.                 |
