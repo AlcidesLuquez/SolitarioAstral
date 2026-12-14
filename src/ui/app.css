@@ -47,6 +47,12 @@ body {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
 }
+.status__timer {
+  font-variant-numeric: tabular-nums;
+}
+.status__timer[hidden] {
+  display: none;
+}
 .status__badge {
   color: var(--accent-gold-bright);
 }
@@ -125,6 +131,22 @@ body {
   border-radius: var(--card-radius);
   box-shadow: var(--glow-legal-target);
   animation: glow-in var(--motion-fast) var(--ease-out) both;
+}
+.target-glow--hint {
+  box-shadow: var(--glow-hint);
+  animation:
+    glow-in var(--motion-fast) var(--ease-out) both,
+    hint-pulse 1.2s ease-in-out 3;
+}
+@keyframes hint-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .target-glow--hint {
+    animation: none;
+  }
 }
 @keyframes glow-in {
   from {
@@ -443,4 +465,57 @@ body {
 .stats__row dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Completar y avisos ---------- */
+.complete-button {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  translate: -50% 0;
+  z-index: 20;
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--accent-gold-bright);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--night-deep) 85%, transparent);
+  color: var(--accent-gold-bright);
+  font: 600 1rem var(--font-ui);
+  box-shadow: var(--glow-legal-target);
+  animation: sheet-in var(--motion-slow) var(--ease-out);
+}
+.complete-button[hidden] {
+  display: none;
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  top: var(--space-2);
+  translate: -50% 0;
+  z-index: 30;
+  max-width: min(90%, 360px);
+  padding: var(--space-2) var(--space-4);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--night-deep) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, transparent);
+  color: var(--text-on-table);
+  font-size: 0.85rem;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-medium) var(--ease-out);
+}
+.toast.is-visible {
+  opacity: 1;
+}
+.victory__details {
+  margin: 0 0 var(--space-3);
+  color: var(--text-on-table-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.victory__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
 }

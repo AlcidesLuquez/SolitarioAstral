@@ -80,3 +80,16 @@ puede revertir: indicar cuál y se ajusta.
 | 41  | Spider 2 palos: lista de semillas pre-verificadas; Spider 4 palos: sin verificación, con un aviso en Opciones. | Esperar más (decenas de segundos por mano); mejorar el solver de Spider (pendiente).  |
 | 42  | Si en 6 s no aparece una mano verificada, se reparte una aleatoria marcada como no verificada.                 | Seguir buscando sin límite; mostrar un error.                                         |
 | 43  | Mientras se busca, la partida actual sigue jugable.                                                            | Bloquear la mesa con un indicador de carga.                                           |
+
+## Fase 9 (pulido y despliegue)
+
+| #   | Decisión                                                                                                                                                     | Alternativas                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| 44  | La pista sale del solver (primer move de una solución); si no hay solución a tiempo, el mejor move según la heurística, con aviso.                           | Solo la heurística (más rápido, a veces engañoso).                   |
+| 45  | "Completar" aparece solo cuando terminar es mecánico (todo boca arriba, columnas descendentes, mazo vacío). No hay autocompletado automático.                | Autocompletar solo, sin botón; ofrecerlo antes, usando el solver.    |
+| 46  | Accesibilidad: opción "Índices grandes" (nivel compacto siempre) en lugar de un control de tamaño de carta. Las cartas ya ocupan todo el espacio disponible. | Control deslizante de tamaño (obliga a scroll en Klondike vertical). |
+| 47  | Sonidos sintetizados (Web Audio), apagados por defecto.                                                                                                      | Archivos de audio grabados.                                          |
+| 48  | Reloj visible apagado por defecto (el tiempo se mide igual para las estadísticas).                                                                           | Siempre visible.                                                     |
+| 49  | Sin pantalla de inicio (splash) específica de iOS: iOS pide una imagen por tamaño de pantalla. Se usa el fondo del manifest.                                 | Generar las imágenes `apple-touch-startup-image` (unas 10).          |
+| 50  | Workflow con check + build en cada push y PR; publica solo desde `main`. Las actions, en la última versión mayor fijada por SHA.                             | Publicar en una rama `gh-pages`.                                     |
+| 51  | Se publican los sourcemaps (`sourcemap: true`), útiles para depurar; no se precachean.                                                                       | No generarlos en producción.                                         |

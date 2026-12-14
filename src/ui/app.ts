@@ -17,6 +17,7 @@ import { icon, type IconName } from './icons';
 import { attachInput } from './input';
 import { randomSeed } from './seed';
 import { SolverClient } from './solver-client';
+import { createSounds } from './sound';
 import { createSession, type Session, type SessionInit, type Step } from './session';
 import { optionFields } from './variant-options';
 import { parseSavedGame, type SavedGame } from '../pwa/saved-game';
@@ -41,6 +42,9 @@ const KEY_STATS = 'stats';
 
 /** Tiempo máximo para encontrar una mano ganable; después se reparte una sin verificar. */
 const WINNABLE_TIME_LIMIT_MS = 6000;
+/** Tiempo para buscar una pista; si no aparece una solución, se sugiere el mejor move. */
+const HINT_TIME_LIMIT_MS = 1500;
+const TOAST_MS = 2800;
 
 function sessionFor(variantId: string, init: SessionInit): Session {
   switch (variantId) {
@@ -80,6 +84,12 @@ export class App {
   private readonly statusSeed = el('span', 'status__seed');
   private readonly statusBadge = el('span', 'status__badge');
   private readonly statusMoves = el('span', 'status__moves');
+  private readonly statusTimer = el('span', 'status__timer');
+  private readonly completeButton = el('button', 'complete-button');
+  private readonly toast = el('div', 'toast');
+  private toastTimer = 0;
+  private readonly sounds = createSounds();
+  private hintPending = false;
   private readonly controls = new Map<string, ControlButton>();
   private readonly sheet = el('dialog', 'sheet');
   private readonly victory = el('div', 'victory');
@@ -111,12 +121,32 @@ export class App {
     document.documentElement.lang = locale;
 
     const status = el('header', 'status');
-    status.append(this.statusVariant, this.statusSeed, this.statusBadge, this.statusMoves);
+    status.append(
+      this.statusVariant,
+      this.statusSeed,
+      this.statusBadge,
+      this.statusMoves,
+      this.statusTimer,
+    );
     const boardHost = el('main', 'board-host');
     const nav = el('nav', 'controls');
     root.append(status, boardHost, nav, this.sheet, this.victory);
 
     this.board = new Board(boardHost, this.tr);
+    this.board.setLargeIndices(this.settings.largeIndices);
+    this.sounds.setEnabled(this.settings.sound);
+    this.completeButton.type = 'button';
+    this.completeButton.hidden = true;
+    this.completeButton.addEventListener('click', () => {
+      this.step(this.session.autoComplete());
+    });
+    this.toast.setAttribute('role', 'status');
+    this.toast.setAttribute('aria-live', 'polite');
+    boardHost.append(this.completeButton, this.toast);
+    // El reloj de la barra se actualiza solo si está visible.
+    window.setInterval(() => {
+      if (this.settings.showTimer && document.visibilityState === 'visible') this.updateTimer();
+    }, 1000);
     this.session = this.resumeOrStart(parseSavedGame(store.read(KEY_GAME)));
 
     this.addControl(nav, 'newGame', 'newGame', () => {
@@ -127,6 +157,9 @@ export class App {
     });
     this.addControl(nav, 'redo', 'redo', () => {
       this.step(this.session.redo());
+    });
+    this.addControl(nav, 'hint', 'hint', () => {
+      this.requestHint();
     });
     this.addControl(nav, 'menu', 'menu', () => {
       this.openSheet();
@@ -219,7 +252,59 @@ export class App {
     const redo = this.controls.get('redo');
     if (undo) undo.button.disabled = !this.session.canUndo();
     if (redo) redo.button.disabled = !this.session.canRedo();
+    const hint = this.controls.get('hint');
+    if (hint) hint.button.disabled = state.status !== 'playing' || this.searching;
+    this.completeButton.hidden = this.searching || !this.session.canAutoComplete();
+    this.completeButton.textContent = this.tr.t('complete');
     this.trackProgress();
+    this.updateTimer();
+  }
+
+  private updateTimer(): void {
+    this.statusTimer.hidden = !this.settings.showTimer;
+    if (this.settings.showTimer)
+      this.statusTimer.textContent = formatDuration(this.currentElapsed());
+  }
+
+  private showToast(text: string): void {
+    this.toast.textContent = text;
+    this.toast.classList.add('is-visible');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      this.toast.classList.remove('is-visible');
+    }, TOAST_MS);
+  }
+
+  /* ---------------- Pista ---------------- */
+
+  /** Pide al solver (en el worker) el próximo move y lo resalta sobre la mesa. */
+  private requestHint(): void {
+    if (this.searching || this.hintPending || this.session.state.status !== 'playing') return;
+    this.flushPending();
+    const session = this.session;
+    const state = session.state;
+    this.hintPending = true;
+    const button = this.controls.get('hint')?.button;
+    button?.setAttribute('aria-busy', 'true');
+    void this.solver.hint(state, HINT_TIME_LIMIT_MS).then((result) => {
+      this.hintPending = false;
+      button?.removeAttribute('aria-busy');
+      // La partida cambió mientras se buscaba: la pista ya no sirve.
+      if (this.session !== session || session.state !== state || !result) return;
+      const view = result.move ? session.describe(result.move) : null;
+      if (!view) {
+        this.showToast(this.tr.t('noMoves'));
+        return;
+      }
+      if (view.tapPile !== undefined) {
+        const size = state.piles.find((p) => p.id === view.tapPile)?.cards.length ?? 0;
+        this.board.showHint(view.tapPile, size - 1, null);
+      } else {
+        const size = state.piles.find((p) => p.id === view.from)?.cards.length ?? 0;
+        this.board.showHint(view.from, size - view.count, view.to);
+      }
+      if (!result.solved) this.showToast(this.tr.t('hintUnsure'));
+    });
   }
 
   /* ---------------- Persistencia, reloj y estadísticas ---------------- */
@@ -343,7 +428,9 @@ export class App {
     this.flushPending();
     const [first, ...rest] = step.states;
     if (!first) return;
+    this.board.highlight([]); // borra una pista que haya quedado
     this.board.render(first, this.session.layout, mode);
+    if (mode !== 'deal') this.sounds.place();
     const interval = this.board.motion().medium * 0.6 + 40;
     if (rest.length > 0 && interval > 40) {
       this.pendingFinal = { step };
@@ -372,6 +459,7 @@ export class App {
   private afterPlay(): void {
     this.updateStatus();
     if (this.session.state.status === 'won') {
+      this.sounds.win();
       void this.board.celebrate().then(() => {
         this.showVictory();
       });
@@ -412,6 +500,7 @@ export class App {
     this.runningSince = null;
     const autoFoundation = this.session.autoFoundation;
     this.session = sessionFor(variantId, { seed, options, autoFoundation });
+    this.board.highlight([]);
     this.saveSettings({
       variant: this.session.variantId,
       optionsByVariant: {
@@ -437,6 +526,7 @@ export class App {
 
   private showVictory(): void {
     const tr = this.tr;
+    const stats = this.statsFor();
     const title = el('h2', 'victory__title', tr.t('victoryTitle'));
     const body = el(
       'p',
@@ -446,16 +536,30 @@ export class App {
         time: formatDuration(this.currentElapsed()),
       }),
     );
+    const details = el('p', 'victory__details');
+    details.textContent = [
+      tr.t('victoryStreak', { n: String(stats.streak) }),
+      tr.t('victoryWins', { won: String(stats.won), played: String(stats.played) }),
+    ].join(' · ');
+    const actions = el('div', 'victory__actions');
     const again = el('button', 'button button--primary', tr.t('startNew'));
     again.type = 'button';
     again.addEventListener('click', () => {
       this.startRandomGame(this.session.variantId, this.session.options);
     });
+    const look = el('button', 'button', tr.t('viewTable'));
+    look.type = 'button';
+    look.addEventListener('click', () => {
+      this.hideVictory();
+      this.board.render(this.session.state, this.session.layout, 'instant');
+    });
+    actions.append(again, look);
     const panel = el('div', 'victory__panel');
     panel.setAttribute('role', 'status');
-    panel.append(title, body, again);
+    panel.append(title, body, details, actions);
     this.victory.replaceChildren(panel);
     this.victory.classList.add('is-open');
+    again.focus();
   }
 
   private hideVictory(): void {
@@ -597,6 +701,35 @@ export class App {
         },
       ),
     );
+    const toggle = (key: MessageKey, current: boolean, apply: (on: boolean) => void): void => {
+      content.appendChild(
+        this.segmented(
+          tr.t(key),
+          [
+            { value: 'on', label: tr.t('on') },
+            { value: 'off', label: tr.t('off') },
+          ],
+          current ? 'on' : 'off',
+          (value) => {
+            apply(value === 'on');
+          },
+        ),
+      );
+    };
+    toggle('showTimer', this.settings.showTimer, (on) => {
+      this.saveSettings({ showTimer: on });
+      this.updateTimer();
+    });
+    toggle('largeIndices', this.settings.largeIndices, (on) => {
+      this.saveSettings({ largeIndices: on });
+      this.board.setLargeIndices(on);
+      this.board.render(this.session.state, this.session.layout, 'instant');
+    });
+    toggle('sound', this.settings.sound, (on) => {
+      this.saveSettings({ sound: on });
+      this.sounds.setEnabled(on);
+      if (on) this.sounds.place(); // muestra (y desbloquea el audio en iOS con este toque)
+    });
 
     // Semilla: visible, copiable e ingresable para rejugar una mano.
     const seedField = el('div', 'field');

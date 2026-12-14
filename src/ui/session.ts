@@ -47,6 +47,15 @@ export interface Session {
   /** Pilas a las que se pueden soltar las cartas desde `index` hacia arriba. */
   dropTargets(pileId: string, index: number): readonly string[];
   drop(pileId: string, index: number, targetPileId: string): Step | null;
+  /** Vista de un move (p. ej. una pista del solver); null si no es legal ahora. */
+  describe(move: unknown): MoveView | null;
+  /**
+   * Todo está boca arriba, el mazo vacío y cada columna en orden descendente: subir todo a la
+   * fundación es mecánico.
+   */
+  canAutoComplete(): boolean;
+  /** Sube todas las cartas a la fundación (se deshace de una vez). */
+  autoComplete(): Step | null;
   /** Registro de moves para guardar la partida (rehacer incluido). */
   snapshot(): MoveLog;
   /** La partida se reconstruyó desde `init.replay` (false si no había o era inválido). */
@@ -158,6 +167,20 @@ export function createSession<TOptions, TMove extends BaseMove>(
     return result;
   }
 
+  /** Move a la fundación de la carta de menor rango que pueda subir (para autocompletar). */
+  function nextFoundationMove(state: GameState<TOptions>): TMove | null {
+    let best: { move: TMove; rank: number } | null = null;
+    for (const move of rules.legalMoves(state)) {
+      const view = rules.describeMove(state, move);
+      if (view.tapPile !== undefined || view.count !== 1 || view.to === null) continue;
+      const target = state.piles.find((p) => p.id === view.to);
+      const card = state.piles.find((p) => p.id === view.from)?.cards.at(-1);
+      if (target?.kind !== 'foundation' || !card) continue;
+      if (!best || card.rank < best.rank) best = { move, rank: card.rank };
+    }
+    return best?.move ?? null;
+  }
+
   /** Aplica un move del usuario y, si corresponde, las subidas automáticas. */
   function commit(move: TMove): Step {
     const states: AnyState[] = [];
@@ -237,6 +260,47 @@ export function createSession<TOptions, TMove extends BaseMove>(
     drop(pileId, index, targetPileId) {
       const found = transfersFrom(pileId, index).find(({ view }) => view.to === targetPileId);
       return found ? commit(found.move) : null;
+    },
+    describe(move) {
+      const state = present();
+      if (typeof move !== 'object' || move === null) return null;
+      // Move de afuera (el worker): se acepta solo si las reglas lo dan por legal.
+      const candidate = move as TMove;
+      try {
+        return rules.isLegal(state, candidate) ? rules.describeMove(state, candidate) : null;
+      } catch {
+        return null;
+      }
+    },
+    canAutoComplete() {
+      const state = present();
+      if (state.status !== 'playing') return false;
+      for (const pile of state.piles) {
+        if ((pile.kind === 'stock' || pile.kind === 'waste') && pile.cards.length > 0) return false;
+        for (let i = 0; i < pile.cards.length; i++) {
+          const card = pile.cards[i];
+          if (!card?.faceUp) return false;
+          const below = pile.cards[i - 1];
+          if (pile.kind === 'tableau' && below && below.rank <= card.rank) return false;
+        }
+      }
+      // Tiene que haber fundaciones que reciban cartas sueltas (en Spider no las hay).
+      return nextFoundationMove(state) !== null;
+    },
+    autoComplete() {
+      if (!this.canAutoComplete()) return null;
+      const first = nextFoundationMove(present());
+      if (!first) return null;
+      const states: AnyState[] = [];
+      let state = rules.apply(present(), first);
+      history = pushState(history, { state, move: first, auto: false });
+      states.push(state);
+      for (let move = nextFoundationMove(state); move; move = nextFoundationMove(state)) {
+        state = rules.apply(state, move);
+        history = pushState(history, { state, move, auto: true });
+        states.push(state);
+      }
+      return { states };
     },
     snapshot() {
       const entries = [...history.past, history.present, ...history.future].slice(1);

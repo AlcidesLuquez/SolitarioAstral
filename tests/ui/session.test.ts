@@ -255,3 +255,59 @@ describe('sesión: guardar y retomar', () => {
     expect(badCursor.restored).toBe(false);
   });
 });
+
+describe('sesión: autocompletar y pistas', () => {
+  function fc(state: FreeCellState): Session {
+    return createSession(
+      { ...freeCellRules, deal: () => state },
+      { seed: state.seed, options: state.options, autoFoundation: false },
+    );
+  }
+
+  it('con todo en orden descendente, sube todo de una vez y se deshace junto', () => {
+    const s = fc(
+      freecell({
+        foundations: [run('H', 10), run('D', 11), run('C', 12), run('S', 11)],
+        cells: ['QD', 'QH'],
+        tableau: ['KH QS JH', 'KD', 'KC', 'KS'],
+      }),
+    );
+    expect(s.canAutoComplete()).toBe(true);
+    const step = s.autoComplete();
+    expect(step?.states.at(-1)?.status).toBe('won');
+    expect(s.state.status).toBe('won');
+    s.undo();
+    expect(s.state.moveCount).toBe(0);
+  });
+
+  it('no se ofrece si alguna columna está desordenada', () => {
+    const s = fc(freecell({ tableau: ['2H 5S'] }));
+    expect(s.canAutoComplete()).toBe(false);
+    expect(s.autoComplete()).toBeNull();
+  });
+
+  it('no se ofrece con cartas boca abajo o en el mazo (Klondike)', () => {
+    const down = createSession(
+      { ...klondikeRules, deal: () => klondike({ tableau: ['#2H AS'] }) },
+      { seed: 'x', autoFoundation: false },
+    );
+    expect(down.canAutoComplete()).toBe(false);
+    const stock = createSession(
+      { ...klondikeRules, deal: () => klondike({ stock: 'KH', tableau: ['AS'] }) },
+      { seed: 'x', autoFoundation: false },
+    );
+    expect(stock.canAutoComplete()).toBe(false);
+  });
+
+  it('describe valida moves que vienen de afuera', () => {
+    const s = fc(freecell({ tableau: ['10C', '5S 9D'] }));
+    expect(s.describe({ type: 'move', from: T(1), to: T(0), count: 1 })).toEqual({
+      from: T(1),
+      to: T(0),
+      count: 1,
+    });
+    expect(s.describe({ type: 'move', from: T(0), to: T(1), count: 1 })).toBeNull();
+    expect(s.describe('basura')).toBeNull();
+    expect(s.describe({ type: 'inventado' })).toBeNull();
+  });
+});

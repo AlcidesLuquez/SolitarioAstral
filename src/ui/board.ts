@@ -107,12 +107,21 @@ export class Board {
     };
   }
 
+  /** Índices grandes siempre (nivel compacto a cualquier tamaño): accesibilidad. */
+  private largeIndices = false;
+
+  setLargeIndices(enabled: boolean): void {
+    this.largeIndices = enabled;
+  }
+
   private measure(layout: LayoutDescriptor, state: GameState): Geometry {
     const style = getComputedStyle(document.documentElement);
     return computeGeometry(layout, state.piles, {
       width: this.element.clientWidth,
       height: this.element.clientHeight,
-      compactBelow: compactThresholdPx(document.documentElement),
+      compactBelow: this.largeIndices
+        ? Number.POSITIVE_INFINITY
+        : compactThresholdPx(document.documentElement),
       stripFull: cssNumber(style, '--card-index-strip-full', 0.34),
       stripCompact: cssNumber(style, '--card-index-strip-compact', 0.31),
       stripFaceDown: cssNumber(style, '--card-facedown-strip', 0.1),
@@ -385,6 +394,29 @@ export class Board {
       if (!rect) continue;
       const glow = document.createElement('div');
       glow.className = 'target-glow';
+      glow.style.transform = translate(rect.x, rect.y);
+      this.highlightLayer.appendChild(glow);
+    }
+  }
+
+  /**
+   * Pista: resalta las cartas a mover (desde `index`) y el destino. Se borra con el próximo
+   * toque (`highlight([])`).
+   */
+  showHint(pileId: string, index: number, targetPileId: string | null): void {
+    this.highlight(targetPileId ? [targetPileId] : []);
+    const geometry = this.geometry;
+    const state = this.state;
+    if (!geometry || !state) return;
+    const pile = state.piles.find((p) => p.id === pileId);
+    const cards = pile ? pile.cards.slice(Math.max(0, index)) : [];
+    const rects =
+      cards.length > 0
+        ? cards.map((c) => geometry.cards.get(c.id)).filter((r) => r !== undefined)
+        : [geometry.slots.get(pileId)].filter((r) => r !== undefined);
+    for (const rect of rects) {
+      const glow = document.createElement('div');
+      glow.className = 'target-glow target-glow--hint';
       glow.style.transform = translate(rect.x, rect.y);
       this.highlightLayer.appendChild(glow);
     }

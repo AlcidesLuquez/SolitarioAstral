@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 8** — Modo "solo manos ganables" con solver en un Web Worker. El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 9** — Completo: tres variantes, PWA offline, solver, pistas y despliegue en GitHub Pages. El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -158,6 +158,23 @@ son Т/В/Д/К en lugar de A/J/Q/K.
 - **iOS**: `100dvh`, `safe-area-inset`, sin zoom por doble toque, sin rebote ni callout,
   objetivos táctiles de 44px y campos de 16px.
 
+### Ayudas y preferencias
+
+- **Pista** (barra de controles):
+  - Le pide al solver, en el worker y con un límite de 1,5 s, el primer move de una solución
+    desde la posición actual.
+  - Resalta las cartas y el destino. Si es robar o repartir, resalta el mazo.
+  - Si no encuentra una solución, sugiere el move que deja la mejor posición y lo avisa.
+  - Si no hay moves legales, avisa "No quedan movimientos".
+- **Completar**: aparece cuando todo está boca arriba, el mazo vacío y cada columna en orden
+  descendente. Sube todas las cartas animadas; se deshace de una vez.
+- **Preferencias en Opciones**, todas guardadas:
+  - Mostrar reloj (apagado por defecto).
+  - Índices grandes: nivel compacto en todas las cartas, para leer mejor.
+  - Sonidos: síntesis suave con Web Audio, sin archivos. Apagado por defecto.
+- **Victoria**: constelación de cartas, movimientos, tiempo, racha y partidas ganadas. Los
+  botones son "Nueva partida" y "Ver la mesa".
+
 ## Solver y "solo manos ganables"
 
 - **Motor** (`src/engine/solver`, puro):
@@ -226,6 +243,25 @@ Abrir cada SVG en Chrome headless con
 `chrome --headless=new --window-size=N,N --screenshot=salida.png pagina.html`, donde la página
 contiene solo `<img src="icon.svg" width=N height=N>`. Tamaños: 180 (apple-touch-icon), 192, 512
 y maskable 512.
+
+## Despliegue (GitHub Pages)
+
+`.github/workflows/deploy.yml` corre `npm run check` y `npm run build` en cada push y pull
+request. En `main` publica `dist/` en GitHub Pages; las actions están fijadas por SHA.
+
+Para activarlo:
+
+1. Subir el repo a GitHub.
+2. En **Settings → Pages → Source**, elegir **GitHub Actions**.
+
+El build usa rutas relativas (`base: './'`), así que funciona en `usuario.github.io/repo/` sin
+configurar nada más.
+
+### Instalar en el iPhone
+
+1. Abrir la URL de Pages en Safari.
+2. Tocar Compartir → **Agregar a pantalla de inicio**.
+3. Abrir la app desde el ícono una vez con conexión. Desde ahí funciona sin red.
 
 ## Decisiones de tooling
 

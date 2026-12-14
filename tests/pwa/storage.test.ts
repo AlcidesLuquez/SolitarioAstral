@@ -97,6 +97,12 @@ describe('esquemas guardados', () => {
     expect(parseSettings({ locale: 'fr', autoFoundation: 'si', variant: 3 })).toEqual(
       DEFAULT_SETTINGS,
     );
+    expect(parseSettings({ showTimer: true, sound: 1, largeIndices: true })).toMatchObject({
+      showTimer: true,
+      sound: false,
+      largeIndices: true,
+      winnableOnly: false,
+    });
     expect(parseSettings({ locale: 'ru', autoFoundation: false, variant: 'spider' })).toMatchObject(
       {
         locale: 'ru',

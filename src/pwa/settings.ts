@@ -6,6 +6,10 @@ export interface Settings {
   readonly autoFoundation: boolean;
   /** Repartir solo manos verificadas como ganables. */
   readonly winnableOnly: boolean;
+  readonly showTimer: boolean;
+  /** Índices grandes en todas las cartas (accesibilidad). */
+  readonly largeIndices: boolean;
+  readonly sound: boolean;
   /** Última variante jugada. */
   readonly variant: string;
   /** Últimas opciones elegidas por variante (sin validar: las valida cada variante). */
@@ -16,17 +20,24 @@ export const DEFAULT_SETTINGS: Settings = {
   locale: null,
   autoFoundation: true,
   winnableOnly: false,
+  showTimer: false,
+  largeIndices: false,
+  sound: false,
   variant: 'klondike',
   optionsByVariant: {},
 };
 
 export function parseSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
-  const { locale, autoFoundation, winnableOnly, variant, optionsByVariant } = value;
+  const { locale, autoFoundation, winnableOnly, showTimer, largeIndices, sound } = value;
+  const { variant, optionsByVariant } = value;
   return {
     locale: locale === 'es' || locale === 'ru' ? locale : null,
     autoFoundation: typeof autoFoundation === 'boolean' ? autoFoundation : true,
     winnableOnly: winnableOnly === true,
+    showTimer: showTimer === true,
+    largeIndices: largeIndices === true,
+    sound: sound === true,
     variant: typeof variant === 'string' ? variant : DEFAULT_SETTINGS.variant,
     optionsByVariant: isRecord(optionsByVariant) ? optionsByVariant : {},
   };
