@@ -89,7 +89,24 @@ describe('esquemas guardados', () => {
 
   it('campos opcionales con valores por defecto', () => {
     const saved = parseSavedGame({ variant: 'k', seed: 's', moves: [], cursor: 0, elapsedMs: -3 });
-    expect(saved).toMatchObject({ elapsedMs: 0, counted: false, recordedWin: false });
+    expect(saved).toMatchObject({
+      elapsedMs: 0,
+      creditedMs: 0,
+      counted: false,
+      recordedWin: false,
+    });
+    // Sin creditedMs (guardado viejo): lo jugado se da por contado.
+    const old = parseSavedGame({ variant: 'k', seed: 's', moves: [], cursor: 0, elapsedMs: 9000 });
+    expect(old?.creditedMs).toBe(9000);
+    const partial = parseSavedGame({
+      variant: 'k',
+      seed: 's',
+      moves: [],
+      cursor: 0,
+      elapsedMs: 9000,
+      creditedMs: 4000,
+    });
+    expect(partial?.creditedMs).toBe(4000);
   });
 
   it('ajustes: valores inválidos vuelven al defecto', () => {

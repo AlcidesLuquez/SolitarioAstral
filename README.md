@@ -31,7 +31,9 @@ saber si el reparto es justo. Este juego es lo contrario:
   límite.
 - Pistas, botón para completar cuando ya no queda nada por decidir, reloj, sonidos suaves e
   índices grandes (todo opcional).
-- Estadísticas por juego y opciones: partidas, victorias, rachas, mejor tiempo.
+- Portada al abrir: continuar la partida, empezar otra (Klondike, Spider o FreeCell), Opciones
+  o Estadísticas.
+- Estadísticas por juego: partidas, victorias, rachas, mejor tiempo y horas jugadas.
 - Español y ruso (índices Т/В/Д/К), elegido según el idioma del dispositivo y cambiable a mano.
 - En la compu, se juega también con teclado: flechas, Enter, Espacio, Esc y H para la pista.
 

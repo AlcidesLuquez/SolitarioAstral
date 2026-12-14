@@ -17,6 +17,7 @@ import { icon, type IconName } from './icons';
 import { attachInput } from './input';
 import { attachKeyboard } from './keyboard';
 import { buildInfo, commitUrl, shortCommit } from './build-info';
+import { renderCover } from './cover';
 import { HELP, helpFor } from './i18n/help';
 import { randomSeed } from './seed';
 import { SolverClient } from './solver-client';
@@ -27,6 +28,7 @@ import { parseSavedGame, type SavedGame } from '../pwa/saved-game';
 import { parseSettings, type Settings } from '../pwa/settings';
 import {
   EMPTY_STATS,
+  addPlayTime,
   formatDuration,
   parseStatsTable,
   recordLoss,
@@ -48,6 +50,8 @@ const WINNABLE_TIME_LIMIT_MS = 6000;
 /** Tiempo para buscar una pista; si no aparece una solución, se sugiere el mejor move. */
 const HINT_TIME_LIMIT_MS = 1500;
 const TOAST_MS = 2800;
+/** El tiempo jugado se suma a las estadísticas de a tramos de al menos un segundo. */
+const PLAY_TIME_STEP_MS = 1000;
 
 function sessionFor(variantId: string, init: SessionInit): Session {
   switch (variantId) {
@@ -106,6 +110,8 @@ export class App {
   private readonly sheet = el('dialog', 'sheet');
   private readonly help = el('dialog', 'sheet help');
   private readonly victory = el('div', 'victory');
+  /** Portada al abrir: continuar, nueva partida, opciones o estadísticas. */
+  private readonly cover = el('dialog', 'cover table');
   private pending: number[] = [];
   private pendingFinal: { step: Step } | null = null;
   private resizeFrame = 0;
@@ -116,6 +122,8 @@ export class App {
   private counted = false;
   private recordedWin = false;
   private elapsedMs = 0;
+  /** Parte de `elapsedMs` ya sumada al tiempo jugado de las estadísticas. */
+  private creditedMs = 0;
   private runningSince: number | null = null;
   /** La mano actual se verificó como ganable. */
   private verified = false;
@@ -143,7 +151,7 @@ export class App {
     );
     const boardHost = el('main', 'board-host');
     const nav = el('nav', 'controls');
-    root.append(status, boardHost, nav, this.sheet, this.help, this.victory);
+    root.append(status, boardHost, nav, this.sheet, this.help, this.victory, this.cover);
     this.statusBadge.type = 'button';
     this.statusBadge.addEventListener('click', () => {
       this.openHelp(this.session.variantId);
@@ -217,12 +225,19 @@ export class App {
       announce: (text) => {
         this.announcer.textContent = text;
       },
-      blocked: () => this.sheet.open || this.help.open,
+      blocked: () => this.sheet.open || this.help.open || this.cover.open,
     });
 
     // Deshacer: Ctrl+Z (Cmd+Z). Rehacer: Ctrl+Shift+Z o Ctrl+Y.
     document.addEventListener('keydown', (event) => {
-      if (!(event.ctrlKey || event.metaKey) || this.sheet.open || this.help.open) return;
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        this.sheet.open ||
+        this.help.open ||
+        this.cover.open
+      ) {
+        return;
+      }
       const key = event.key.toLowerCase();
       if (key !== 'z' && key !== 'y') return;
       event.preventDefault();
@@ -243,13 +258,69 @@ export class App {
       if (event.target === this.sheet) this.sheet.close();
     });
 
+    // Esc en la portada: seguir con lo que hay en la mesa.
+    this.cover.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      this.closeCover();
+    });
+
     this.updateTexts();
-    this.board.render(this.session.state, this.session.layout, 'deal');
+    this.board.render(this.session.state, this.session.layout, 'instant');
     this.updateStatus();
-    // Sin partida para retomar y con "solo ganables": se busca una mano verificada.
-    if (!this.session.restored && this.settings.winnableOnly) {
+    this.openCover();
+  }
+
+  /* ---------------- Portada ---------------- */
+
+  private openCover(): void {
+    this.flushPending();
+    this.cover.showModal();
+    this.syncClock();
+    const tr = this.tr;
+    const other = LOCALES.find((l) => l !== tr.locale) ?? tr.locale;
+    const state = this.session.state;
+    renderCover(
+      this.cover,
+      {
+        tr,
+        otherTitle: createTranslator(other).t('appTitle'),
+        resume:
+          state.moveCount > 0 && state.status === 'playing'
+            ? { variantId: this.session.variantId, moves: state.moveCount }
+            : null,
+        variants: variantRegistry.ids,
+        currentVariant: this.session.variantId,
+        stats: this.stats,
+        variantName: (id) => variantName(tr, id),
+      },
+      {
+        continueGame: () => {
+          this.closeCover();
+        },
+        newGame: (variantId) => {
+          this.cover.close();
+          this.startRandomGame(variantId, this.settings.optionsByVariant[variantId]);
+        },
+        openOptions: () => {
+          this.cover.close();
+          this.syncClock();
+          this.openSheet();
+        },
+      },
+    );
+  }
+
+  /** Cierra la portada sin elegir partida nueva: retoma la guardada o reparte la de la mesa. */
+  private closeCover(): void {
+    this.cover.close();
+    const fresh = this.session.state.moveCount === 0;
+    if (fresh && !this.session.restored && !this.verified && this.settings.winnableOnly) {
+      // Con el modo práctica, la mano de la mesa no está verificada: se busca una.
       this.startRandomGame(this.session.variantId, this.session.options);
+    } else if (fresh) {
+      this.board.render(this.session.state, this.session.layout, 'deal');
     }
+    this.syncClock();
   }
 
   private addControl(nav: HTMLElement, id: string, iconName: IconName, onClick: () => void): void {
@@ -365,6 +436,7 @@ export class App {
         this.recordedWin = saved.recordedWin;
         this.verified = saved.verified;
         this.elapsedMs = saved.elapsedMs;
+        this.creditedMs = saved.creditedMs;
         return session;
       }
     }
@@ -386,7 +458,10 @@ export class App {
   private syncClock(): void {
     const state = this.session.state;
     const shouldRun =
-      state.moveCount > 0 && state.status === 'playing' && document.visibilityState === 'visible';
+      state.moveCount > 0 &&
+      state.status === 'playing' &&
+      document.visibilityState === 'visible' &&
+      !this.cover.open;
     if (shouldRun && this.runningSince === null) {
       this.runningSince = performance.now();
     } else if (!shouldRun && this.runningSince !== null) {
@@ -426,6 +501,7 @@ export class App {
   }
 
   private save(): void {
+    this.creditPlayTime();
     if (this.session.state.status === 'won') {
       // Partida terminada: no hay nada que retomar.
       this.store.remove(KEY_GAME);
@@ -439,11 +515,20 @@ export class App {
       moves: log.moves,
       cursor: log.cursor,
       elapsedMs: this.currentElapsed(),
+      creditedMs: this.creditedMs,
       counted: this.counted,
       recordedWin: this.recordedWin,
       verified: this.verified,
     };
     this.store.write(KEY_GAME, saved);
+  }
+
+  /** Suma a las estadísticas el tiempo jugado desde la última vez (se llama al guardar). */
+  private creditPlayTime(): void {
+    const delta = this.currentElapsed() - this.creditedMs;
+    if (delta < PLAY_TIME_STEP_MS) return;
+    this.creditedMs += delta;
+    this.updateStats((stats) => addPlayTime(stats, delta));
   }
 
   private saveSettings(change: Partial<Settings>): void {
@@ -537,11 +622,13 @@ export class App {
     this.flushPending();
     this.hideVictory();
     // Abandonar una partida empezada y sin ganar corta la racha (en la tabla de esa partida).
+    this.creditPlayTime();
     if (this.counted && !this.recordedWin) this.updateStats(recordLoss);
     this.verified = verified;
     this.counted = false;
     this.recordedWin = false;
     this.elapsedMs = 0;
+    this.creditedMs = 0;
     this.runningSince = null;
     const autoFoundation = this.session.autoFoundation;
     this.session = sessionFor(variantId, { seed, options, autoFoundation });
@@ -905,8 +992,6 @@ export class App {
     seedField.append(form, seedError, el('p', 'field__hint', tr.t('seedHelp')));
     content.appendChild(seedField);
 
-    content.appendChild(this.statsSection());
-
     // La ayuda del teclado solo tiene sentido con teclado y mouse (no en el iPhone).
     if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       const keys = el('section', 'field');
@@ -930,7 +1015,14 @@ export class App {
       ),
     );
 
-    content.appendChild(this.versionLine());
+    // Las estadísticas viven en la portada: desde acá se vuelve a ella.
+    const home = el('button', 'link-button', tr.t('coverHome'));
+    home.type = 'button';
+    home.addEventListener('click', () => {
+      this.sheet.close();
+      this.openCover();
+    });
+    content.append(home, this.versionLine());
 
     this.sheet.replaceChildren(content);
     if (!this.sheet.open) this.sheet.showModal();
@@ -952,33 +1044,5 @@ export class App {
     link.setAttribute('aria-label', tr.t('versionCommit'));
     line.appendChild(link);
     return line;
-  }
-
-  /** Estadísticas de la variante y opciones de la partida actual. */
-  private statsSection(): HTMLElement {
-    const tr = this.tr;
-    const stats = this.statsFor();
-    const section = el('section', 'stats');
-    section.appendChild(el('div', 'field__label', tr.t('stats')));
-    const list = el('dl', 'stats__list');
-    const none = '—';
-    const rate =
-      stats.played > 0 ? `${String(Math.round((stats.won / stats.played) * 100))} %` : none;
-    const rows: [MessageKey, string][] = [
-      ['statsPlayed', String(stats.played)],
-      ['statsWon', String(stats.won)],
-      ['statsWinRate', rate],
-      ['statsStreak', String(stats.streak)],
-      ['statsBestStreak', String(stats.bestStreak)],
-      ['statsBestTime', stats.bestTimeMs === null ? none : formatDuration(stats.bestTimeMs)],
-      ['statsBestMoves', stats.bestMoves === null ? none : String(stats.bestMoves)],
-    ];
-    for (const [key, value] of rows) {
-      const row = el('div', 'stats__row');
-      row.append(el('dt', '', tr.t(key)), el('dd', '', value));
-      list.appendChild(row);
-    }
-    section.append(list, el('p', 'field__hint', tr.t('statsScope')));
-    return section;
   }
 }

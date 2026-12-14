@@ -621,3 +621,205 @@ body {
   gap: var(--space-2);
   justify-content: center;
 }
+
+/* ---------- Portada (al abrir la app) ---------- */
+.cover {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cover[open] {
+  display: grid;
+  place-items: center;
+  animation: cover-in var(--motion-slow) var(--ease-out);
+}
+.cover::backdrop {
+  background: var(--table-bg-top);
+}
+@keyframes cover-in {
+  from {
+    opacity: 0;
+  }
+}
+.cover__body {
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  padding: var(--space-6) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  text-align: center;
+}
+.cover__header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cover__emblem {
+  width: min(28vmin, 130px);
+  aspect-ratio: 100 / 140;
+  height: auto;
+}
+.cover__emblem-ring {
+  fill: none;
+  stroke: var(--accent-gold);
+  stroke-width: 1.4;
+  stroke-dasharray: 0.5 3.2;
+  stroke-linecap: round;
+}
+.cover__emblem-tree {
+  fill: none;
+  stroke: var(--accent-gold-bright);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cover__emblem-star {
+  fill: var(--accent-gold-bright);
+}
+.cover__title,
+.cover__subtitle {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.cover__title {
+  font-size: clamp(2rem, 9vw, 2.8rem);
+  color: var(--night-star);
+}
+.cover__subtitle {
+  font-size: clamp(1.3rem, 6vw, 1.8rem);
+  color: var(--accent-gold-bright);
+}
+.cover__heart {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-start: 0.25em;
+  vertical-align: -0.02em;
+  color: var(--heart-on-night);
+}
+.cover__menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.cover__continue {
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.cover__continue-label {
+  font-size: 1.15rem;
+}
+.cover__continue-detail {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.cover__label {
+  margin-bottom: var(--space-2);
+  color: var(--text-on-table-muted);
+  font-size: 0.85rem;
+}
+.cover__games {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.cover__more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.cover__stats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  text-align: start;
+}
+.cover__stats-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.8rem;
+  color: var(--accent-gold-bright);
+  text-align: center;
+}
+.stats__row--wide {
+  grid-column: 1 / -1;
+}
+.cover__total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}
+.cover__total-label {
+  color: var(--text-on-table-muted);
+  font-size: 0.85rem;
+}
+.cover__total-value {
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.6rem;
+  color: var(--night-star);
+  font-variant-numeric: tabular-nums;
+}
+.cover__stats-card {
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--night-deep) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 35%, transparent);
+}
+.cover__stats-game {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--night-star);
+}
+.cover__stats-tag {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--accent-gold-bright);
+}
+.cover__back {
+  align-self: center;
+  min-width: 50%;
+}
+/* iPhone acostado: título a la izquierda, menú a la derecha. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cover__body {
+    width: min(760px, 100%);
+    flex-direction: row;
+    align-items: center;
+    padding-block: var(--space-4);
+  }
+  .cover__header,
+  .cover__menu,
+  .cover__stats {
+    flex: 1;
+  }
+  .cover__emblem {
+    width: 20vmin;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover[open] {
+    animation: none;
+  }
+}

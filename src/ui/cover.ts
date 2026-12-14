@@ -1,0 +1,216 @@
+/**
+ * Portada al abrir la app: título bilingüe, continuar la partida guardada, empezar una nueva
+ * (eligiendo el juego), ir a Opciones o ver las estadísticas guardadas en el dispositivo.
+ * Todo el DOM se arma con `createElement` y `textContent` (nada de HTML interpolado).
+ */
+import { formatDuration, splitPlayTime, summarizeStats, type StatsTable } from '../pwa/stats';
+import type { Translator } from './i18n';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export interface CoverModel {
+  readonly tr: Translator;
+  /** Nombre de la app en el otro idioma (subtítulo). */
+  readonly otherTitle: string;
+  /** Partida guardada para retomar, o null si no hay una empezada. */
+  readonly resume: { readonly variantId: string; readonly moves: number } | null;
+  readonly variants: readonly string[];
+  readonly currentVariant: string;
+  readonly stats: StatsTable;
+  readonly variantName: (id: string) => string;
+}
+
+export interface CoverActions {
+  readonly continueGame: () => void;
+  readonly newGame: (variantId: string) => void;
+  readonly openOptions: () => void;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(className: string, text: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', className, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function svgEl(tag: string, attrs: Readonly<Record<string, string>>): SVGElement {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  return node;
+}
+
+/** El emblema de la pantalla de inicio: árbol-runa dentro de un círculo de estrellas. */
+function emblem(): SVGElement {
+  const svg = svgEl('svg', {
+    class: 'cover__emblem',
+    viewBox: '0 0 100 140',
+    'aria-hidden': 'true',
+  });
+  svg.append(
+    svgEl('circle', { class: 'cover__emblem-ring', cx: '50', cy: '70', r: '44' }),
+    svgEl('path', {
+      class: 'cover__emblem-tree',
+      d: 'M50 30 L50 110 M50 54 L30 36 M50 54 L70 36 M50 86 L30 104 M50 86 L70 104',
+    }),
+    svgEl('path', {
+      class: 'cover__emblem-star',
+      d: 'M0 -5 Q0.7 -0.7 5 0 Q0.7 0.7 0 5 Q-0.7 0.7 -5 0 Q-0.7 -0.7 0 -5 Z',
+      transform: 'translate(50 70) scale(3)',
+    }),
+  );
+  return svg;
+}
+
+function heart(): SVGElement {
+  const svg = svgEl('svg', { class: 'cover__heart', viewBox: '0 0 20 18', 'aria-hidden': 'true' });
+  svg.appendChild(
+    svgEl('path', {
+      d: 'M10 17.5 C4 13 0.5 9.6 0.5 5.6 A4.9 4.9 0 0 1 10 3.6 A4.9 4.9 0 0 1 19.5 5.6 C19.5 9.6 16 13 10 17.5 Z',
+      fill: 'currentColor',
+    }),
+  );
+  return svg;
+}
+
+function title(model: CoverModel): HTMLElement {
+  const header = el('header', 'cover__header');
+  const h1 = el('h1', 'cover__title', model.tr.t('appTitle'));
+  h1.appendChild(heart());
+  const sub = el('p', 'cover__subtitle', model.otherTitle);
+  sub.appendChild(heart());
+  header.append(emblem(), h1, sub);
+  return header;
+}
+
+function menuView(model: CoverModel, actions: CoverActions, showStats: () => void): HTMLElement {
+  const { tr } = model;
+  const menu = el('div', 'cover__menu');
+  if (model.resume) {
+    const resume = model.resume;
+    const cont = button('button button--primary cover__continue', '', actions.continueGame);
+    cont.append(
+      el('span', 'cover__continue-label', tr.t('coverContinue')),
+      el(
+        'span',
+        'cover__continue-detail',
+        `${model.variantName(resume.variantId)} · ${tr.plural('moves', resume.moves)}`,
+      ),
+    );
+    menu.appendChild(cont);
+  }
+  const group = el('div', 'cover__new');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', 'cover-new-label');
+  const label = el('div', 'cover__label', tr.t('startNew'));
+  label.id = 'cover-new-label';
+  const games = el('div', 'cover__games');
+  for (const id of model.variants) {
+    const primary = model.resume === null && id === model.currentVariant;
+    games.appendChild(
+      button(primary ? 'button button--primary' : 'button', model.variantName(id), () => {
+        actions.newGame(id);
+      }),
+    );
+  }
+  group.append(label, games);
+  const more = el('div', 'cover__more');
+  more.append(
+    button('button', tr.t('menu'), actions.openOptions),
+    button('button', tr.t('stats'), showStats),
+  );
+  menu.append(group, more);
+  return menu;
+}
+
+/** "3 h 25 min" o "25 min". */
+function playTime(tr: Translator, ms: number): string {
+  const { hours, minutes } = splitPlayTime(ms);
+  return hours > 0
+    ? tr.t('playTimeHours', { h: String(hours), m: String(minutes) })
+    : tr.t('playTimeMinutes', { m: String(minutes) });
+}
+
+function statsView(model: CoverModel, back: () => void): HTMLElement {
+  const { tr } = model;
+  const view = el('section', 'cover__stats');
+  view.setAttribute('aria-labelledby', 'cover-stats-title');
+  const heading = el('h2', 'cover__stats-title', tr.t('stats'));
+  heading.id = 'cover-stats-title';
+  view.appendChild(heading);
+  const summaries = summarizeStats(model.stats, model.variants);
+  if (summaries.length === 0) {
+    view.appendChild(el('p', 'field__hint', tr.t('coverStatsEmpty')));
+  } else {
+    const total = summaries.reduce((sum, s) => sum + s.playTimeMs, 0);
+    const line = el('p', 'cover__total');
+    line.append(
+      el('span', 'cover__total-label', tr.t('statsTotalPlayTime')),
+      el('span', 'cover__total-value', playTime(tr, total)),
+    );
+    view.appendChild(line);
+  }
+  const none = '—';
+  for (const s of summaries) {
+    const card = el('div', 'cover__stats-card');
+    const name = el('h3', 'cover__stats-game', model.variantName(s.variant));
+    if (s.practice) name.appendChild(el('span', 'cover__stats-tag', tr.t('verifiedBadge')));
+    const list = el('dl', 'stats__list');
+    const rate = `${String(Math.round((s.won / s.played) * 100))} %`;
+    const rows: readonly (readonly [string, string])[] = [
+      [tr.t('statsPlayed'), String(s.played)],
+      [tr.t('statsWon'), String(s.won)],
+      [tr.t('statsWinRate'), rate],
+      [tr.t('statsBestStreak'), String(s.bestStreak)],
+      [tr.t('statsBestTime'), s.bestTimeMs === null ? none : formatDuration(s.bestTimeMs)],
+      [tr.t('statsBestMoves'), s.bestMoves === null ? none : String(s.bestMoves)],
+      [tr.t('statsPlayTime'), playTime(tr, s.playTimeMs)],
+    ];
+    for (const [key, value] of rows) {
+      const row = el('div', 'stats__row');
+      row.append(el('dt', '', key), el('dd', '', value));
+      list.appendChild(row);
+    }
+    // El tiempo jugado ("12 h 30 min") es más largo: ocupa todo el ancho.
+    list.lastElementChild?.classList.add('stats__row--wide');
+    card.append(name, list);
+    view.appendChild(card);
+  }
+  view.append(
+    el('p', 'field__hint', tr.t('coverStatsLocal')),
+    button('button cover__back', tr.t('coverBack'), back),
+  );
+  return view;
+}
+
+/** Llena el diálogo de la portada; la vista de estadísticas reemplaza al menú y vuelve. */
+export function renderCover(
+  dialog: HTMLDialogElement,
+  model: CoverModel,
+  actions: CoverActions,
+): void {
+  const showMenu = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(title(model), menuView(model, actions, showStats));
+    dialog.replaceChildren(body);
+    dialog.querySelector<HTMLButtonElement>('.button--primary')?.focus();
+  };
+  const showStats = (): void => {
+    const body = el('div', 'cover__body');
+    body.append(statsView(model, showMenu));
+    dialog.replaceChildren(body);
+    dialog.querySelector<HTMLButtonElement>('.cover__back')?.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  };
+  showMenu();
+}

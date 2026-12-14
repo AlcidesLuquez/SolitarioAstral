@@ -136,6 +136,12 @@ son Т/В/Д/К en lugar de A/J/Q/K.
 
 ## Interfaz (`src/ui`)
 
+- **Portada** (`cover.ts`): un `<dialog>` a pantalla completa al abrir la app, con el título
+  bilingüe y el emblema.
+  - Continuar (si hay una partida empezada), nueva partida eligiendo el juego, Opciones y
+    Estadísticas (todas las guardadas en el dispositivo).
+  - Esc la cierra y deja la mesa como está. Desde Opciones, "Inicio y estadísticas" vuelve a
+    ella.
 - **Renderer genérico** (`board.ts` + `geometry.ts`): dibuja las pilas del `LayoutDescriptor`
   sin saber qué variante es.
   - El ancho de carta se ajusta al ancho y al alto de la pantalla, y define el nivel de detalle.
@@ -261,10 +267,15 @@ reglas y consejos.
   try/catch (modo privado o cuota llena no rompen el juego).
   - Claves: `game`, `settings` (idioma elegido, subida automática, última variante y sus
     opciones) y `stats`.
-- **Estadísticas**: por variante y combinación de opciones.
+- **Estadísticas**: se guardan por variante y combinación de opciones; la portada las muestra
+  sumadas por juego (normal y práctica aparte), con el tiempo total jugado.
   - Una partida cuenta como jugada desde el primer move.
   - Empezar otra sin ganar corta la racha.
-  - El tiempo corre desde el primer move y se pausa con la app en segundo plano.
+  - El tiempo corre desde el primer move y se pausa con la app en segundo plano o con la
+    portada abierta.
+  - Tiempo jugado (`playTimeMs`): al guardar se suma lo jugado desde la última vez, de a
+    tramos de al menos un segundo. La partida guardada recuerda cuánto ya se sumó
+    (`creditedMs`) para no contarlo dos veces al retomarla.
 
 ### Pantalla de inicio de iOS
 

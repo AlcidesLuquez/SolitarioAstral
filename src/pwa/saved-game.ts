@@ -9,6 +9,8 @@ export interface SavedGame {
   readonly cursor: number;
   /** Tiempo de juego acumulado, en milisegundos. */
   readonly elapsedMs: number;
+  /** Parte de `elapsedMs` ya sumada al tiempo jugado de las estadísticas. */
+  readonly creditedMs: number;
   /** La partida ya sumó a "jugadas" en las estadísticas. */
   readonly counted: boolean;
   /** La victoria ya se registró (deshacer y volver a ganar no cuenta dos veces). */
@@ -20,8 +22,18 @@ export interface SavedGame {
 /** Valida la forma de un guardado leído de almacenamiento; null si no sirve. */
 export function parseSavedGame(value: unknown): SavedGame | null {
   if (!isRecord(value)) return null;
-  const { variant, seed, options, moves, cursor, elapsedMs, counted, recordedWin, verified } =
-    value;
+  const {
+    variant,
+    seed,
+    options,
+    moves,
+    cursor,
+    elapsedMs,
+    creditedMs,
+    counted,
+    recordedWin,
+    verified,
+  } = value;
   if (typeof variant !== 'string' || typeof seed !== 'string') return null;
   if (!Array.isArray(moves) || typeof cursor !== 'number') return null;
   const parsedMoves: SavedGame['moves'][number][] = [];
@@ -29,13 +41,17 @@ export function parseSavedGame(value: unknown): SavedGame | null {
     if (!isRecord(entry) || typeof entry['auto'] !== 'boolean') return null;
     parsedMoves.push({ move: entry['move'], auto: entry['auto'] });
   }
+  const elapsed = typeof elapsedMs === 'number' && elapsedMs >= 0 ? elapsedMs : 0;
   return {
     variant,
     seed,
     options,
     moves: parsedMoves,
     cursor,
-    elapsedMs: typeof elapsedMs === 'number' && elapsedMs >= 0 ? elapsedMs : 0,
+    elapsedMs: elapsed,
+    // Guardados de antes del tiempo jugado: lo ya jugado no se cuenta (no se sabe si se sumó).
+    creditedMs:
+      typeof creditedMs === 'number' && creditedMs >= 0 ? Math.min(creditedMs, elapsed) : elapsed,
     counted: counted === true,
     recordedWin: recordedWin === true,
     verified: verified === true,

@@ -9,6 +9,8 @@ export interface Stats {
   /** Mejor tiempo de una victoria, en milisegundos (null si no hay victorias). */
   readonly bestTimeMs: number | null;
   readonly bestMoves: number | null;
+  /** Tiempo jugado en total (todas las partidas, ganadas o no), en milisegundos. */
+  readonly playTimeMs: number;
 }
 
 export const EMPTY_STATS: Stats = {
@@ -18,6 +20,7 @@ export const EMPTY_STATS: Stats = {
   bestStreak: 0,
   bestTimeMs: null,
   bestMoves: null,
+  playTimeMs: 0,
 };
 
 export type StatsTable = Readonly<Record<string, Stats>>;
@@ -42,6 +45,11 @@ export function recordPlayed(stats: Stats): Stats {
 /** Partida abandonada (empezar otra sin ganar): corta la racha. */
 export function recordLoss(stats: Stats): Stats {
   return { ...stats, streak: 0 };
+}
+
+/** Suma tiempo jugado (se va acreditando mientras se juega). */
+export function addPlayTime(stats: Stats, ms: number): Stats {
+  return ms > 0 ? { ...stats, playTimeMs: stats.playTimeMs + Math.round(ms) } : stats;
 }
 
 export function recordWin(stats: Stats, timeMs: number, moves: number): Stats {
@@ -77,6 +85,8 @@ export function parseStatsTable(value: unknown): StatsTable {
       bestStreak: count(raw['bestStreak']),
       bestTimeMs: best(raw['bestTimeMs']),
       bestMoves: best(raw['bestMoves']),
+      playTimeMs:
+        typeof raw['playTimeMs'] === 'number' && raw['playTimeMs'] >= 0 ? raw['playTimeMs'] : 0,
     };
   }
   return table;
@@ -89,4 +99,63 @@ export function formatDuration(ms: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = String(total % 60).padStart(2, '0');
   return h > 0 ? `${String(h)}:${String(m).padStart(2, '0')}:${s}` : `${String(m)}:${s}`;
+}
+
+/** Totales de un juego (todas sus opciones juntas), separando las partidas de práctica. */
+export interface StatsSummary {
+  readonly variant: string;
+  readonly practice: boolean;
+  readonly played: number;
+  readonly won: number;
+  readonly bestStreak: number;
+  readonly bestTimeMs: number | null;
+  readonly bestMoves: number | null;
+  readonly playTimeMs: number;
+}
+
+function minOrNull(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.min(a, b);
+}
+
+/**
+ * Resume la tabla por juego y modo para la portada. Solo incluye lo jugado, en el orden de
+ * `variants` (normal antes que práctica); los juegos que no están en `variants` se ignoran.
+ */
+export function summarizeStats(
+  table: StatsTable,
+  variants: readonly string[],
+): readonly StatsSummary[] {
+  const byKey = new Map<string, StatsSummary>();
+  for (const [key, stats] of Object.entries(table)) {
+    const parts = key.split('|');
+    const variant = parts[0] ?? '';
+    if (!variants.includes(variant) || stats.played === 0) continue;
+    const practice = parts.includes('practice');
+    const id = `${variant}|${String(practice)}`;
+    const prev = byKey.get(id);
+    byKey.set(id, {
+      variant,
+      practice,
+      played: (prev?.played ?? 0) + stats.played,
+      won: (prev?.won ?? 0) + stats.won,
+      bestStreak: Math.max(prev?.bestStreak ?? 0, stats.bestStreak),
+      bestTimeMs: minOrNull(prev?.bestTimeMs ?? null, stats.bestTimeMs),
+      bestMoves: minOrNull(prev?.bestMoves ?? null, stats.bestMoves),
+      playTimeMs: (prev?.playTimeMs ?? 0) + stats.playTimeMs,
+    });
+  }
+  return variants.flatMap((variant) =>
+    [false, true].flatMap((practice) => {
+      const summary = byKey.get(`${variant}|${String(practice)}`);
+      return summary ? [summary] : [];
+    }),
+  );
+}
+
+/** Tiempo jugado en horas y minutos, sin segundos: `{ hours, minutes }` redondeado hacia abajo. */
+export function splitPlayTime(ms: number): { readonly hours: number; readonly minutes: number } {
+  const totalMinutes = Math.floor(Math.max(0, ms) / 60_000);
+  return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 };
 }
