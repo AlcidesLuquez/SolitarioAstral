@@ -4,7 +4,7 @@ Solitario (Klondike, Spider y FreeCell) para jugar en el iPhone desde Safari, in
 Transparente: mezcla con semilla verificable, sin anuncios, sin compras, sin tracking y sin llamadas
 de red durante el juego.
 
-> Estado: **Fase 2** — Klondike (motor, sin UI todavía). El plan completo está en `PROMPT-solitario.md`.
+> Estado: **Fase 3** — sistema visual de cartas (pendiente de aprobación en el iPhone). El plan completo está en `PROMPT-solitario.md`.
 
 ## Requisitos
 
@@ -24,6 +24,10 @@ npm run format     # formatear todo con Prettier
 npm run typecheck  # TypeScript sin emitir
 npm run check      # lint + typecheck + test (gate de cada fase)
 ```
+
+**Catálogo visual**: `npm run dev` y abrir `/catalog.html`. Muestra las 52 cartas y el reverso en
+tamaño grande y en tamaño Spider, mesas de ejemplo al ancho real de la pantalla y las pilas
+vacías, con selector español/ruso.
 
 Para probar en el iPhone durante el desarrollo: `npm run dev`, y abrir en Safari la URL "Network"
 que imprime Vite (el iPhone tiene que estar en la misma red Wi-Fi).
@@ -87,6 +91,25 @@ son Т/В/Д/К en lugar de A/J/Q/K.
 - **`autoMoves` conservador**: una carta sube sola solo si es As o 2, o si las dos fundaciones del
   color opuesto ya tienen el rango anterior. Así nunca se lleva una carta que haga falta en el
   tableau.
+
+## Sistema visual (`src/design`)
+
+- **Design tokens** en `tokens.css`: colores, radios, sombras, tipografía, duraciones, umbral de
+  detalle y franjas de solapado. `tests/design/contrast.test.ts` verifica el contraste WCAG de los
+  pares críticos.
+- **Sprite SVG único** (`sprite.ts`): palos, orla, emblemas de Ases, atributos de figuras, 12
+  constelaciones, reverso y runas, como `<symbol>`. Cada carta solo arma `<use>` y texto real.
+- **Dos niveles de detalle**: completo (orla, pips, medallones) y compacto (índice grande +
+  símbolo). Por debajo de `--card-compact-below` (64px) se usa el compacto.
+- **Franja de índice**: al solapar cartas boca arriba tiene que quedar visible al menos
+  `--card-index-strip-*` del alto, para que se lean el valor, el palo y los descendentes (Q, J, Д).
+- **Palos**: Agua = corazones, formado por dos hojas; Tierra = diamantes, un cristal; Fuego =
+  tréboles, un trébol con brasas; Aire = picas, una pluma. Rojos en cobre, negros en índigo: se
+  distinguen por color, luminosidad y forma.
+- **Figuras**: medallones con la constelación del signo. J = rama y báculo (Explorador), Q =
+  tiara lunar (Oráculo), K = corona de astas (Rey del bosque).
+- **Fuentes OFL autoalojadas** con subconjuntos latino y cirílico: Cormorant (títulos) y Fira Sans
+  Condensed (índices y UI). Licencias en `src/design/fonts`.
 
 ## Decisiones de tooling
 

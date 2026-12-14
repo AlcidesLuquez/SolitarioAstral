@@ -32,7 +32,11 @@ export default defineConfig(
       globals: { ...globals.browser },
     },
     rules: {
-      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      // Un `default` explícito cuenta como exhaustivo (p. ej. rangos numéricos con casos especiales).
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
       '@typescript-eslint/consistent-type-imports': 'error',
     },
   },

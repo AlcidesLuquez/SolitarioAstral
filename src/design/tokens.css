@@ -1,0 +1,101 @@
+/*
+ * Design tokens del solitario "astral y natural".
+ * Todo color, radio, sombra, tipografía y duración sale de acá. Nombres semánticos.
+ * Los pares de contraste críticos se verifican en tests/design/contrast.test.ts.
+ */
+:root {
+  /* Mesa: cielo nocturno que baja hacia el musgo. */
+  --table-bg-top: #0a1430;
+  --table-bg-mid: #0d1d33;
+  --table-bg-bottom: #0f2620;
+  --table-star: #e9e3cf;
+  --table-star-opacity: 0.55;
+  --table-line: #8fa3c7;
+  --table-line-opacity: 0.16;
+
+  /* Anverso: pergamino marfil cálido. */
+  --card-face-bg: #f6efdc;
+  --card-face-bg-shade: #ebdfc0;
+  --card-face-edge: #c9b68a;
+  --card-ornament: #7d8f5f; /* orla vegetal (verde musgo suave) */
+  --card-ornament-opacity: 0.85;
+
+  /* Palos: "rojos" cobre, "negros" índigo. Se distinguen por color y por forma. */
+  --suit-red: #a23a1f;
+  --suit-black: #1d2552;
+  --suit-detail: var(--card-face-bg); /* nervaduras y facetas dentro del palo */
+
+  /* Acentos */
+  --accent-gold: #b08a3a;
+  --accent-gold-bright: #d9b45e;
+  --accent-silver: #b8c1cf;
+  --accent-moss: #4f6b3a;
+
+  /* Medallón de figuras y reverso: azul noche + dorado. */
+  --night: #14204a;
+  --night-deep: #0c1533;
+  --night-star: #f3dc9a;
+
+  /* Pilas vacías: contorno rúnico tenue. */
+  --slot-outline: #c9b68a;
+  --slot-outline-opacity: 0.32;
+  --slot-rune-opacity: 0.38;
+
+  /* Texto sobre la mesa */
+  --text-on-table: #ece3c9;
+  --text-on-table-muted: #a9b2c4;
+
+  /* Tipografía */
+  --font-title: 'Cormorant', 'Iowan Old Style', Georgia, serif;
+  --font-index: 'Fira Sans Condensed', 'Avenir Next Condensed', 'Arial Narrow', sans-serif;
+  --font-ui: 'Fira Sans Condensed', -apple-system, system-ui, sans-serif;
+  --font-index-weight: 600;
+
+  /* Geometría de carta: proporción 5:7 (viewBox 100 × 140). */
+  --card-aspect: 5 / 7;
+  --card-radius: 7%; /* relativo al ancho de la carta */
+  --card-border-width: 1px;
+
+  /*
+   * Nivel de detalle: debajo de este ancho renderizado se usa la carta compacta. 64px (y no 48)
+   * para que Klondike en el iPhone vertical (~50–58px por carta) use el índice grande.
+   */
+  --card-compact-below: 64px;
+  /*
+   * Franja superior que tiene que quedar visible al solapar cartas boca arriba (fracción del
+   * alto): ahí están el valor y el palo, incluidos los descendentes de Q, J y la Д rusa.
+   * El renderer la usa como desplazamiento mínimo.
+   */
+  --card-index-strip-full: 0.34;
+  --card-index-strip-compact: 0.31;
+  --card-facedown-strip: 0.1;
+
+  /* Sombras */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.2);
+  --shadow-card-lifted: 0 6px 14px rgb(0 0 0 / 0.4), 0 2px 4px rgb(0 0 0 / 0.3);
+  --glow-legal-target: 0 0 0 2px var(--accent-gold-bright), 0 0 12px rgb(217 180 94 / 0.55);
+
+  /* Espaciado y controles */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --touch-target-min: 44px;
+  --radius-control: 12px;
+
+  /* Movimiento */
+  --motion-fast: 150ms;
+  --motion-medium: 220ms;
+  --motion-slow: 300ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-medium: 0ms;
+    --motion-slow: 0ms;
+  }
+}

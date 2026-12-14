@@ -1,0 +1,114 @@
+html,
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+body {
+  font-family: var(--font-ui);
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+.catalog {
+  box-sizing: border-box;
+  padding: max(var(--space-4), env(safe-area-inset-top))
+    max(var(--space-3), env(safe-area-inset-right)) max(var(--space-6), env(safe-area-inset-bottom))
+    max(var(--space-3), env(safe-area-inset-left));
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.catalog h1,
+.catalog h2 {
+  font-family: var(--font-title);
+  font-weight: 600;
+  color: var(--accent-gold-bright);
+  letter-spacing: 0.04em;
+  margin: var(--space-6) 0 var(--space-2);
+}
+.catalog h1 {
+  font-size: 1.9rem;
+  margin-top: var(--space-2);
+}
+.catalog h2 {
+  font-size: 1.35rem;
+}
+.catalog p {
+  color: var(--text-on-table-muted);
+  margin: 0 0 var(--space-3);
+  line-height: 1.4;
+}
+
+.catalog__bar {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.catalog__bar button {
+  min-height: var(--touch-target-min);
+  min-width: var(--touch-target-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 60%, transparent);
+  background: color-mix(in srgb, var(--night) 70%, transparent);
+  color: var(--text-on-table);
+  font: inherit;
+  font-size: 1rem;
+}
+.catalog__bar button[aria-pressed='true'] {
+  background: var(--accent-gold);
+  color: var(--night-deep);
+}
+
+.catalog__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.catalog__cell {
+  width: var(--card-w);
+  flex: none;
+}
+.catalog__row--large {
+  --card-w: 110px;
+}
+.catalog__row--spider {
+  --card-w: 35px;
+  gap: 5px;
+}
+.catalog__row--threshold {
+  align-items: flex-end;
+}
+.catalog__caption {
+  font-size: 0.75rem;
+  color: var(--text-on-table-muted);
+  text-align: center;
+  margin-top: 2px;
+}
+
+/* --- Mesas de ejemplo --- */
+.demo-wrap {
+  container-type: inline-size;
+  max-width: 840px;
+}
+.demo {
+  --cols: 7;
+  --gap: 4px;
+  --card-w: calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--card-w));
+  gap: var(--space-3) var(--gap);
+  margin-bottom: var(--space-4);
+}
+.demo--spider {
+  --cols: 10;
+  --gap: 3px;
+}
+.demo__column {
+  display: flex;
+  flex-direction: column;
+}
+.demo__column > .card + .card {
+  margin-top: calc(var(--card-w) * -1.4 * (1 - var(--strip, 0.3)));
+}

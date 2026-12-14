@@ -7,6 +7,10 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    rolldownOptions: {
+      // Multipágina: el juego y el catálogo visual de cartas.
+      input: { main: 'index.html', catalog: 'catalog.html' },
+    },
   },
   server: {
     host: true, // accesible desde el iPhone en la misma red
@@ -14,5 +18,7 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // Los tests de contraste leen tokens.css con `?raw`; sin esto Vitest lo devuelve vacío.
+    css: { include: [/tokens\.css/] },
   },
 });
