@@ -45,6 +45,14 @@
   stroke-width: 3;
 }
 
+/* Carta atenuada: se cambian colores y no opacidad (dejaría ver las de abajo) ni filtros (lentos). */
+.is-blocked {
+  --card-face-bg: var(--card-face-bg-blocked);
+  --suit-detail: var(--card-face-bg-blocked);
+  --suit-red: var(--suit-red-blocked);
+  --suit-black: var(--suit-black-blocked);
+}
+
 /* --- Clases del sprite (se aplican también dentro de las instancias de <use>) --- */
 .s-fill {
   fill: currentColor;

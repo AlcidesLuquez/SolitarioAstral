@@ -231,7 +231,16 @@ function spiderDemo(wrap: HTMLElement, locale: Locale, threshold: number): void 
     const suit = suits[c % 4] ?? 'spades';
     const top = (13 - (c % 5)) as Rank; // 13..9: siempre un rango válido
     for (let k = 0; k < 6; k++) specs.push([suit, (top - k) as Rank, true]); // top-k >= 4
-    demo.appendChild(column(specs, width, threshold, locale));
+    // Las dos últimas columnas: escalera tapada al repartir (atenuada).
+    const covered = c >= 8;
+    if (covered) specs.push(['clubs', 13, true]);
+    const col = column(specs, width, threshold, locale);
+    if (covered) {
+      [...col.children].slice(hidden, -1).forEach((node) => {
+        node.classList.add('is-blocked');
+      });
+    }
+    demo.appendChild(col);
   }
 }
 

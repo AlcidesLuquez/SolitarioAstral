@@ -44,12 +44,17 @@ export interface CoverModel {
   readonly path: PathProgress;
   readonly journal: readonly GameRecord[];
   readonly weekly: WeeklyLog;
+  /** Aviso de copias: recordar guardar una, o que se recuperaron datos dañados. */
+  readonly notice: 'remind' | 'recovered' | null;
 }
 
 export interface CoverActions {
   readonly continueGame: () => void;
   readonly newGame: (variantId: string) => void;
   readonly openOptions: () => void;
+  /** Guarda el archivo de copia; false si se canceló. */
+  readonly saveBackup: () => Promise<boolean>;
+  readonly dismissNotice: () => void;
   readonly playDaily: (variantId: string) => void;
   readonly playChallenge: (id: string) => void;
   readonly playPath: (level: number) => void;
@@ -133,6 +138,34 @@ interface CoverViews {
   readonly journal: () => void;
 }
 
+/** Aviso discreto sobre las copias de seguridad. */
+function noticeCard(model: CoverModel, actions: CoverActions): HTMLElement {
+  const { tr } = model;
+  const remind = model.notice === 'remind';
+  const card = el('section', 'cover__stats-card cover__notice');
+  const row = el('div', 'backup__actions');
+  if (remind) {
+    row.appendChild(
+      button('button', tr.t('backupSave'), () => {
+        void actions.saveBackup().then((saved) => {
+          if (saved) card.remove();
+        });
+      }),
+    );
+  }
+  row.appendChild(
+    button('link-button', tr.t(remind ? 'backupLater' : 'backupGotIt'), () => {
+      actions.dismissNotice();
+      card.remove();
+    }),
+  );
+  card.append(
+    el('p', 'cover__notice-text', tr.t(remind ? 'backupRemind' : 'backupRecovered')),
+    row,
+  );
+  return card;
+}
+
 function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): HTMLElement {
   const { tr } = model;
   const menu = el('div', 'cover__menu');
@@ -149,6 +182,7 @@ function menuView(model: CoverModel, actions: CoverActions, views: CoverViews): 
     );
     menu.appendChild(cont);
   }
+  if (model.notice) menu.appendChild(noticeCard(model, actions));
   const streak = currentStreak(model.daily.log, model.daily.today);
   const daily = button('button cover__daily', '', views.daily);
   daily.append(

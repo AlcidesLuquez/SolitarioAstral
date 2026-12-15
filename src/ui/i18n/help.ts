@@ -78,6 +78,7 @@ const es: HelpText = {
         'En una columna vacía puede ir cualquier carta o grupo.',
         'Cuando una carta boca abajo queda libre, se da vuelta.',
         'Tocá el mazo para repartir una carta a cada columna. No se puede si hay columnas vacías (salvo con la opción "Repartir con columnas vacías").',
+        'Las escaleras del mismo palo que quedan tapadas al repartir se ven en gris hasta que las destapes. Se puede apagar en Opciones → Vista.',
       ],
       tips: [
         'Siempre que puedas, apilá cartas del mismo palo: mezclar palos traba los grupos.',
@@ -173,6 +174,7 @@ const ru: HelpText = {
         'В пустой столбец можно положить любую карту или группу.',
         'Когда закрытая карта освобождается, она переворачивается.',
         'Нажмите на колоду, чтобы сдать по карте в каждый столбец. Нельзя, если есть пустые столбцы (кроме настройки «Сдавать при пустых столбцах»).',
+        'Ряды одной масти, закрытые при сдаче, становятся серыми, пока вы их не освободите. Это можно отключить: Настройки → Вид.',
       ],
       tips: [
         'По возможности собирайте карты одной масти: смешанные масти мешают переносить группы.',

@@ -413,11 +413,31 @@ explain.ts`) devuelve un código de motivo según las reglas de cada juego; la U
   sintetizados con Web Audio, sin archivos. Apagado por defecto; se pausa en segundo plano.
 - **Celebraciones**: estrella (por defecto), corazón (al completar El Corazón de Diana), luna
   (mano del día), aurora (desafíos y camino) y lluvia de estrellas (récord).
-- **Velocidad de animación**: `data-speed` en `<html>`. "Normal" (por defecto) usa 200/320/420
+- **Velocidad de animación**: `data-speed` en `<html>`. "Normal" (por defecto) usa 280/480/640
   ms; "Rápida" deja los valores de 1.x (150/220/300 ms). Movimiento reducido gana siempre.
 - **Palos de Spider**: opciones `oneSuit` (con 1 palo) y `redSuit`/`blackSuit` (con 2). Cambiar
   los palos no cambia el orden de los rangos, así que las semillas verificadas siguen sirviendo.
   La elección del jugador también se aplica en el camino, la mano del día y los desafíos.
+- **Sonido** (2.0.1): todo pasa por un volumen general (barra en Opciones → Sonido, clave
+  `volume`) y un compresor, que deja subir el nivel sin saturar. Con algún sonido activo se pide
+  `navigator.audioSession.type = 'playback'` para que iOS no lo silencie con el interruptor de
+  silencio. El ambiente comparte esa salida y vuelve con el primer toque tras recargar.
+- **Escaleras tapadas en Spider** (2.1.0): `blockedLadders` (motor, pura) devuelve las cartas de
+  escaleras del mismo palo, de dos o más, que quedaron antes del último corte. La app se la
+  pasa a la mesa con `setDimmer` y la clase `is-blocked` cambia los colores por los tokens
+  `*-blocked`. Opciones → Vista, clave `dimBlocked`, encendida por defecto.
+- **Copias de seguridad** (2.1.0), en capas:
+  - `src/pwa/backup.ts` (puro): formato del archivo (`app`, `format`, `createdAt`, `data`,
+    `game`). Todo lo que entra pasa por los mismos validadores que el almacenamiento. Una clave
+    nueva de progreso se agrega a `PARSERS`; un cambio incompatible sube `BACKUP_FORMAT`.
+  - `src/pwa/snapshots.ts`: copias internas en IndexedDB, una por día (las 7 más nuevas y la
+    última de cada uno de 6 meses), más `antes-de-restaurar`. Se hacen al abrir y al terminar
+    cada partida. Al abrir, `recoverDamaged` completa las claves que faltan o no se pueden leer,
+    antes de que la app lea nada.
+  - `src/pwa/backup-file.ts`: hoja de compartir en pantallas táctiles, descarga en la compu.
+  - Recordatorio en la portada (`shouldRemind`, clave `backup`): 10 partidas nuevas y 14 días
+    desde la última copia, o una constelación nueva. "Ahora no" lo calla 7 días.
+  - `navigator.storage.persist()` se pide al abrir si ya hay partidas; el navegador puede negarse.
 - **Opciones y portada**: la hoja de opciones se arma en secciones `<details>` (helper `section` en
   `openSheet`); la portada agrupa sus botones en Jugar, Retos y Tu progreso, con Opciones al final.
 - **Zoom por doble toque (iOS)**: `touch-action: manipulation` en toda la página, `touchend` y

@@ -44,6 +44,31 @@ export function isSameSuitRun(cards: readonly Card[]): boolean {
   return true;
 }
 
+/**
+ * Ids de las cartas de escaleras del mismo palo (dos o más) que quedaron tapadas al repartir. Una
+ * jugada siempre continúa la escalera de destino, así que un corte en el orden descendente solo
+ * aparece con el reparto: todo lo que está antes del último corte está tapado, y de ahí se marcan
+ * los tramos del mismo palo. Se deduce del estado: no hay nada que guardar.
+ */
+export function blockedLadders(state: GameState): ReadonlySet<string> {
+  const blocked = new Set<string>();
+  if (state.variant !== 'spider') return blocked;
+  for (const column of state.piles) {
+    if (column.kind !== 'tableau') continue;
+    const cards = column.cards.filter((c) => c.faceUp);
+    let lastCut = 0;
+    cards.forEach((c, i) => {
+      const prev = cards[i - 1];
+      if (prev && prev.rank !== c.rank + 1) lastCut = i;
+    });
+    for (let i = 1; i < lastCut; i++) {
+      const pair = cards.slice(i - 1, i + 1);
+      if (isSameSuitRun(pair)) for (const c of pair) blocked.add(c.id);
+    }
+  }
+  return blocked;
+}
+
 /** Si una columna termina en K→A del mismo palo, la retira a la primera fundación libre. */
 function removeCompleted(piles: readonly Pile[], columnIds: readonly string[]): Pile[] {
   let next = [...piles];

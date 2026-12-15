@@ -3,6 +3,7 @@
  * del traductor (español / ruso).
  */
 import {
+  blockedLadders,
   freeCellRules,
   formatSeed,
   klondikeRules,
@@ -83,6 +84,21 @@ import {
   type StatsTable,
 } from '../pwa/stats';
 import { isRecord as isPlainRecord, type KeyValueStore } from '../pwa/storage';
+import {
+  applyBackup,
+  createBackup,
+  daysSince,
+  KEY_BACKUP_META,
+  parseBackupMeta,
+  PRE_RESTORE,
+  shouldRemind,
+  summarize,
+  type Backup,
+  type BackupMeta,
+} from '../pwa/backup';
+import { offerBackupFile } from '../pwa/backup-file';
+import { requestPersistence, type SnapshotStore } from '../pwa/snapshots';
+import { backupField } from './backup-view';
 import {
   completedBy,
   constellationProgress,
@@ -208,7 +224,10 @@ export class App {
   private pathProgress: PathProgress;
   /** Partidas por semana (v2). */
   private weekly: WeeklyLog;
-  private readonly ambient = createAmbient();
+  private backupMeta: BackupMeta;
+  /** Se restauró una copia y la página se está recargando: no hay que guardar encima. */
+  private leaving = false;
+  private readonly ambient = createAmbient(() => this.sounds.output());
   /** Repetición de la victoria en curso (temporizador). */
   private replayTimer: number | null = null;
   /** Regla del desafío ya rota en esta partida (se avisa una sola vez). */
@@ -247,7 +266,14 @@ export class App {
   private searchToken = 0;
   private searching = false;
 
-  constructor(root: HTMLElement, store: KeyValueStore, detectedLocale: Locale) {
+  constructor(
+    root: HTMLElement,
+    store: KeyValueStore,
+    detectedLocale: Locale,
+    private readonly snapshots: SnapshotStore,
+    /** Al abrir se recuperaron datos dañados desde una copia interna (se avisa en la portada). */
+    private recovered: boolean,
+  ) {
     this.root = root;
     this.store = store;
     this.settings = parseSettings(store.read(KEY_SETTINGS));
@@ -257,6 +283,7 @@ export class App {
     this.records = parseRecords(store.read(KEY_RECORDS));
     this.pathProgress = parsePathProgress(store.read(KEY_PATH));
     this.weekly = parseWeeklyLog(store.read(KEY_WEEKLY));
+    this.backupMeta = parseBackupMeta(store.read(KEY_BACKUP_META));
     const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
@@ -288,8 +315,19 @@ export class App {
 
     this.board = new Board(boardHost, this.tr);
     this.board.setLargeIndices(this.settings.largeIndices);
+    this.board.setDimmer(this.settings.dimBlocked ? blockedLadders : null);
     this.applyCosmetics();
     this.sounds.setEnabled(this.settings.sound);
+    this.sounds.setVolume(this.settings.volume);
+    // iOS solo deja arrancar audio con un gesto: el ambiente guardado como activo vuelve con el
+    // primer toque.
+    document.addEventListener(
+      'pointerdown',
+      () => {
+        if (this.settings.ambientSound) this.ambient.setEnabled(true);
+      },
+      { once: true },
+    );
     this.completeButton.type = 'button';
     this.completeButton.hidden = true;
     this.completeButton.addEventListener('click', () => {
@@ -403,6 +441,8 @@ export class App {
     this.updateStatus();
     // Logros acumulativos que ya se cumplían con el progreso guardado (por ejemplo, de la 1.x).
     this.startupUnlocks = this.checkAchievements(null);
+    this.takeSnapshot();
+    if (summarize(this.currentBackup(false)).played > 0) void requestPersistence();
     this.openCover();
   }
 
@@ -502,7 +542,65 @@ export class App {
       });
       this.store.write(KEY_DAILY, this.dailyLog);
     }
-    return this.checkAchievements(record);
+    const unlocked = this.checkAchievements(record);
+    this.takeSnapshot();
+    return unlocked;
+  }
+
+  /* ---------------- Copias de seguridad ---------------- */
+
+  private currentBackup(withGame: boolean): Backup {
+    return createBackup(this.store, new Date(), withGame);
+  }
+
+  /** Copia interna del día (solo si ya hay algo para perder). */
+  private takeSnapshot(): void {
+    const backup = this.currentBackup(false);
+    if (summarize(backup).played > 0) void this.snapshots.save(backup);
+  }
+
+  private writeBackupMeta(meta: BackupMeta): void {
+    this.backupMeta = meta;
+    this.store.write(KEY_BACKUP_META, meta);
+  }
+
+  /** Guarda el archivo de copia; false si se canceló. Llamar directo desde un toque (iOS). */
+  private async saveBackupFile(): Promise<boolean> {
+    this.save();
+    const backup = this.currentBackup(true);
+    if ((await offerBackupFile(backup)) === 'cancelled') return false;
+    this.markSaved(backup);
+    return true;
+  }
+
+  private markSaved(backup: Backup): void {
+    const { played, constellations } = summarize(backup);
+    const savedAt = backup.createdAt;
+    this.writeBackupMeta({ savedAt, played, constellations, dismissedAt: null });
+  }
+
+  /** Reemplaza todo el progreso por el de la copia y recarga. Antes guarda lo que había. */
+  private async restoreBackup(backup: Backup, fromFile: boolean): Promise<boolean> {
+    this.save();
+    const before = this.currentBackup(false);
+    if (summarize(before).played > 0) {
+      // Sin esa red no se reemplaza nada.
+      if (!(await this.snapshots.put({ id: PRE_RESTORE, backup: before }))) return false;
+    }
+    if (!applyBackup(this.store, backup)) return false;
+    if (fromFile) this.markSaved(backup);
+    this.leaving = true;
+    location.reload();
+    return true;
+  }
+
+  private lastSavedText(): string {
+    const { savedAt } = this.backupMeta;
+    if (savedAt === null) return this.tr.t('backupNever');
+    const days = daysSince(savedAt, new Date());
+    return days === 0
+      ? this.tr.t('backupLastToday')
+      : this.tr.t('backupLast', { days: this.tr.plural('days', days) });
   }
 
   /** "✦ Logro nuevo: …" con los nombres en el idioma actual. */
@@ -582,6 +680,11 @@ export class App {
         path: this.pathProgress,
         journal: this.progress.journal,
         weekly: this.weekly,
+        notice: this.recovered
+          ? 'recovered'
+          : shouldRemind(this.backupMeta, summarize(this.currentBackup(false)), new Date())
+            ? 'remind'
+            : null,
       },
       {
         continueGame: () => {
@@ -613,6 +716,14 @@ export class App {
           this.cover.close();
           this.announceStartupUnlocks();
           this.startChallenge(id);
+        },
+        saveBackup: () => this.saveBackupFile(),
+        dismissNotice: () => {
+          if (this.recovered) this.recovered = false;
+          else {
+            const dismissedAt = new Date().toISOString();
+            this.writeBackupMeta({ ...this.backupMeta, dismissedAt });
+          }
         },
         openOptions: () => {
           this.cover.close();
@@ -857,6 +968,7 @@ export class App {
   }
 
   private save(): void {
+    if (this.leaving) return;
     this.creditPlayTime();
     if (this.session.state.status === 'won') {
       // Partida terminada: no hay nada que retomar.
@@ -1637,6 +1749,11 @@ export class App {
       this.board.setLargeIndices(on);
       this.board.render(this.session.state, this.session.layout, 'instant');
     });
+    toggle('dimBlocked', this.settings.dimBlocked, (on) => {
+      this.saveSettings({ dimBlocked: on });
+      this.board.setDimmer(on ? blockedLadders : null);
+      this.board.render(this.session.state, this.session.layout, 'instant');
+    });
     target.appendChild(
       collectionField(
         tr,
@@ -1676,6 +1793,27 @@ export class App {
       this.sounds.setEnabled(on);
       if (on) this.sounds.place(); // muestra (y desbloquea el audio en iOS con este toque)
     });
+    const volumeField = el('div', 'field');
+    const volumeLabel = el('label', 'field__label', tr.t('volume'));
+    volumeLabel.htmlFor = 'volume-range';
+    const range = el('input', 'volume-range');
+    range.id = 'volume-range';
+    range.type = 'range';
+    range.min = '0';
+    range.max = '100';
+    range.step = '5';
+    range.value = String(Math.round(this.settings.volume * 100));
+    range.addEventListener('input', () => {
+      this.sounds.setVolume(Number(range.value) / 100);
+    });
+    range.addEventListener('change', () => {
+      const volume = Number(range.value) / 100;
+      this.saveSettings({ volume });
+      this.sounds.setVolume(volume);
+      this.sounds.place(); // muestra del nivel elegido
+    });
+    volumeField.append(volumeLabel, range);
+    target.appendChild(volumeField);
     toggle('ambientSound', this.settings.ambientSound, (on) => {
       this.saveSettings({ ambientSound: on });
       this.ambient.setEnabled(on); // este toque desbloquea el audio en iOS
@@ -1741,6 +1879,20 @@ export class App {
     });
     seedField.append(form, seedError, el('p', 'field__hint', tr.t('seedHelp')));
     target.appendChild(seedField);
+
+    target = section('sectionBackup', 'sectionBackupHint');
+    target.appendChild(
+      backupField({
+        tr,
+        lastSaved: () => this.lastSavedText(),
+        formatDate: (iso) => formatDay(localDay(new Date(iso)), tr.locale),
+        current: () => this.currentBackup(false),
+        save: () => this.saveBackupFile(),
+        snapshots: () => this.snapshots.list(),
+        isPersistent: requestPersistence,
+        restore: (backup, fromFile) => this.restoreBackup(backup, fromFile),
+      }),
+    );
 
     target = section('sectionGeneral', 'sectionGeneralHint');
 

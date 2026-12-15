@@ -131,6 +131,14 @@ export class Board {
     for (const el of this.cardEls.values()) el.detail = null;
   }
 
+  /** Qué cartas se dibujan atenuadas (lo decide la app; la mesa no conoce las reglas). */
+  private dimmer: ((state: GameState) => ReadonlySet<string>) | null = null;
+  private dimmed: ReadonlySet<string> = new Set();
+
+  setDimmer(dimmer: ((state: GameState) => ReadonlySet<string>) | null): void {
+    this.dimmer = dimmer;
+  }
+
   private measure(layout: LayoutDescriptor, state: GameState): Geometry {
     const style = getComputedStyle(document.documentElement);
     return computeGeometry(layout, state.piles, {
@@ -224,6 +232,7 @@ export class Board {
     const geometry = this.measure(layout, state);
     this.geometry = geometry;
     this.state = state;
+    this.dimmed = this.dimmer?.(state) ?? new Set();
     const { cardW, cardH } = geometry;
     this.element.style.setProperty('--card-w', `${String(cardW)}px`);
     this.element.style.setProperty('--card-h', `${String(cardH)}px`);
@@ -254,6 +263,7 @@ export class Board {
         el.wrap.dataset['index'] = String(place.index);
         el.wrap.classList.toggle('is-face-down', !card.faceUp);
         el.wrap.classList.toggle('is-buried', place.buried);
+        el.wrap.classList.toggle('is-blocked', this.dimmed.has(card.id));
 
         const from =
           mode === 'deal'
@@ -375,7 +385,8 @@ export class Board {
       : card.faceUp
         ? cardName(card.suit, card.rank, tr.locale)
         : cardBackName(tr.locale);
-    return `${tr.t(`pile.${slot.kind}`)}: ${what}`;
+    const blocked = card && this.dimmed.has(card.id) ? `, ${tr.t('kbdBlocked')}` : '';
+    return `${tr.t(`pile.${slot.kind}`)}: ${what}${blocked}`;
   }
 
   /** Pila e índice de la carta bajo un elemento tocado. */
