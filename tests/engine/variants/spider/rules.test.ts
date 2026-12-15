@@ -267,8 +267,8 @@ describe('escaleras tapadas al repartir', () => {
     });
     expect(blockedLadders(before).size).toBe(0);
     const after = applyLegal(before, { type: 'deal' });
-    expect(ids(after, 0)).toEqual(['9spades', '8spades', '7hearts']);
-    expect(blockedLadders(after).size).toBe(3); // las cartas sueltas no cuentan
+    expect(ids(after, 0)).toEqual(['9spades', '8spades']); // el 7 es de otro palo
+    expect(blockedLadders(after).size).toBe(2); // las cartas sueltas no cuentan
   });
 
   it('si la carta repartida continúa la escalera, no está tapada', () => {
@@ -281,6 +281,16 @@ describe('escaleras tapadas al repartir', () => {
     expect(ids(built, 0)).toEqual(['9spades', '8spades']);
     const freed = applyLegal(s, move(T(0), T(2)));
     expect(blockedLadders(freed).size).toBe(0);
+  });
+
+  it('una escalera que mezcla palos marca solo sus tramos del mismo palo', () => {
+    expect(ids(spider({ tableau: ['10S 9H 8S 2D'] }), 0)).toEqual([]);
+    expect(ids(spider({ tableau: ['10S 9S 8H 7H 6S 2D'] }), 0)).toEqual([
+      '10spades',
+      '9spades',
+      '8hearts',
+      '7hearts',
+    ]);
   });
 
   it('varias escaleras tapadas en una columna; las de otros juegos no se marcan', () => {

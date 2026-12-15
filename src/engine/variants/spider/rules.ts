@@ -45,24 +45,25 @@ export function isSameSuitRun(cards: readonly Card[]): boolean {
 }
 
 /**
- * Ids de las cartas de escaleras armadas (dos o más, descendentes, de cualquier palo) que quedaron
- * tapadas por una carta que no las continúa. Una jugada siempre continúa la escalera de destino,
- * así que el corte solo aparece al repartir del mazo. Se deduce del estado: no hay nada que guardar.
+ * Ids de las cartas de escaleras del mismo palo (dos o más) que quedaron tapadas al repartir. Una
+ * jugada siempre continúa la escalera de destino, así que un corte en el orden descendente solo
+ * aparece con el reparto: todo lo que está antes del último corte está tapado, y de ahí se marcan
+ * los tramos del mismo palo. Se deduce del estado: no hay nada que guardar.
  */
 export function blockedLadders(state: GameState): ReadonlySet<string> {
   const blocked = new Set<string>();
   if (state.variant !== 'spider') return blocked;
   for (const column of state.piles) {
     if (column.kind !== 'tableau') continue;
-    let ladder: Card[] = [];
-    for (const card of column.cards) {
-      if (!card.faceUp) continue;
-      const prev = ladder.at(-1);
-      if (prev && prev.rank !== card.rank + 1) {
-        if (ladder.length > 1) for (const c of ladder) blocked.add(c.id);
-        ladder = [];
-      }
-      ladder.push(card);
+    const cards = column.cards.filter((c) => c.faceUp);
+    let lastCut = 0;
+    cards.forEach((c, i) => {
+      const prev = cards[i - 1];
+      if (prev && prev.rank !== c.rank + 1) lastCut = i;
+    });
+    for (let i = 1; i < lastCut; i++) {
+      const pair = cards.slice(i - 1, i + 1);
+      if (isSameSuitRun(pair)) for (const c of pair) blocked.add(c.id);
     }
   }
   return blocked;

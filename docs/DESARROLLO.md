@@ -423,7 +423,7 @@ explain.ts`) devuelve un código de motivo según las reglas de cada juego; la U
   `navigator.audioSession.type = 'playback'` para que iOS no lo silencie con el interruptor de
   silencio. El ambiente comparte esa salida y vuelve con el primer toque tras recargar.
 - **Escaleras tapadas en Spider** (2.1.0): `blockedLadders` (motor, pura) devuelve las cartas de
-  escaleras de dos o más, de cualquier palo, cubiertas por una que no las continúa. La app se la
+  escaleras del mismo palo, de dos o más, que quedaron antes del último corte. La app se la
   pasa a la mesa con `setDimmer` y la clase `is-blocked` cambia los colores por los tokens
   `*-blocked`. Opciones → Vista, clave `dimBlocked`, encendida por defecto.
 - **Opciones y portada**: la hoja de opciones se arma en secciones `<details>` (helper `section` en

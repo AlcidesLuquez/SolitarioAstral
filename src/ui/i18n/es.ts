@@ -247,7 +247,7 @@ export const es = {
   hintUnsure: 'Sin solución a la vista: esta parece la mejor jugada.',
   showTimer: 'Mostrar reloj',
   largeIndices: 'Índices grandes',
-  dimBlocked: 'Spider: atenuar escaleras tapadas al repartir',
+  dimBlocked: 'Spider: escaleras tapadas en gris',
   sound: 'Sonidos',
   victoryStreak: 'Racha: {n}',
   victoryWins: 'Ganadas: {won} de {played}',

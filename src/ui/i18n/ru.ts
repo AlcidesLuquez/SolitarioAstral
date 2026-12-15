@@ -249,7 +249,7 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   hintUnsure: 'Решение не найдено: похоже, это лучший ход.',
   showTimer: 'Показывать время',
   largeIndices: 'Крупные индексы',
-  dimBlocked: '«Паук»: приглушать ряды, закрытые при раздаче',
+  dimBlocked: '«Паук»: закрытые ряды серым',
   sound: 'Звуки',
   victoryStreak: 'Серия: {n}',
   victoryWins: 'Выиграно: {won} из {played}',
