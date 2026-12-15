@@ -42,6 +42,8 @@ saber si el reparto es justo. Este juego es lo contrario:
   índices grandes (todo opcional).
 - Portada al abrir: continuar la partida, empezar otra, la mano del día, el camino del bosque,
   los desafíos, los logros, Opciones o Estadísticas.
+- En Spider, las escaleras armadas que quedan tapadas al repartir se ven en gris (se apaga en
+  Opciones → Vista).
 - Estadísticas por juego: partidas, victorias, rachas, mejor tiempo y horas jugadas.
 - Español y ruso (índices Т/В/Д/К), elegido según el idioma del dispositivo y cambiable a mano.
 - En la compu, se juega también con teclado: flechas, Enter, Espacio, Esc y H para la pista.

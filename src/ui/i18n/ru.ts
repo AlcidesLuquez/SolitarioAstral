@@ -249,6 +249,7 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   hintUnsure: 'Решение не найдено: похоже, это лучший ход.',
   showTimer: 'Показывать время',
   largeIndices: 'Крупные индексы',
+  dimBlocked: '«Паук»: приглушать ряды, закрытые при раздаче',
   sound: 'Звуки',
   victoryStreak: 'Серия: {n}',
   victoryWins: 'Выиграно: {won} из {played}',
@@ -264,6 +265,7 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   empty: 'пусто',
   board: 'Игровой стол',
   kbdEmpty: 'пусто',
+  kbdBlocked: 'ряд закрыт',
   keyboard: 'Клавиатура',
   keyboardHelp:
     'Стрелки — перемещение по столу. Enter — сыграть карту (на колоде — взять карту). Пробел — поднять карты и положить их в другую стопку. Esc — отмена. H — подсказка. Ctrl+Z / Ctrl+Y — отменить и вернуть ход.',

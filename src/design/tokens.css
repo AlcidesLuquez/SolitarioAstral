@@ -28,6 +28,11 @@
   --suit-black: #1d2552;
   --suit-detail: var(--card-face-bg); /* nervaduras y facetas dentro del palo */
 
+  /* Escalera tapada al repartir (Spider): pergamino gris; los palos se oscurecen para leerse igual. */
+  --card-face-bg-blocked: #c3c0b7;
+  --suit-red-blocked: #88331f;
+  --suit-black-blocked: #141a3d;
+
   /* Acentos */
   --accent-gold: #b08a3a;
   --accent-gold-bright: #d9b45e;

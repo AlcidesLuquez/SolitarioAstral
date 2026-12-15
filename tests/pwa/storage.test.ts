@@ -120,6 +120,8 @@ describe('esquemas guardados', () => {
       largeIndices: true,
       winnableOnly: false,
     });
+    expect(parseSettings({ dimBlocked: false }).dimBlocked).toBe(false);
+    expect(parseSettings({ dimBlocked: 'no' }).dimBlocked).toBe(true);
     expect(parseSettings({ locale: 'ru', autoFoundation: false, variant: 'spider' })).toMatchObject(
       {
         locale: 'ru',

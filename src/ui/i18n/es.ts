@@ -247,6 +247,7 @@ export const es = {
   hintUnsure: 'Sin solución a la vista: esta parece la mejor jugada.',
   showTimer: 'Mostrar reloj',
   largeIndices: 'Índices grandes',
+  dimBlocked: 'Spider: atenuar escaleras tapadas al repartir',
   sound: 'Sonidos',
   victoryStreak: 'Racha: {n}',
   victoryWins: 'Ganadas: {won} de {played}',
@@ -262,6 +263,7 @@ export const es = {
   empty: 'vacía',
   board: 'Mesa de juego',
   kbdEmpty: 'vacía',
+  kbdBlocked: 'escalera tapada',
   keyboard: 'Teclado',
   keyboardHelp:
     'Flechas: moverse por la mesa. Enter: jugar la carta (en el mazo, robar). Espacio: levantar cartas y soltarlas en otra pila. Esc: cancelar. H: pista. Ctrl+Z / Ctrl+Y: deshacer y rehacer.',

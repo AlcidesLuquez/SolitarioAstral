@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  blockedLadders,
   createRng,
   isSameSuitRun,
   parseCards,
@@ -249,5 +250,42 @@ describe('Spider de un palo: palo elegible', () => {
 
   it('rechaza un palo inválido', () => {
     expect(validateSpiderOptions({ suits: 1, oneSuit: 'stars' }).ok).toBe(false);
+  });
+});
+
+describe('escaleras tapadas al repartir', () => {
+  const ids = (s: SpiderState, i: number): string[] => {
+    const blocked = blockedLadders(s);
+    const cards = s.piles.find((p) => p.id === T(i))?.cards ?? [];
+    return cards.filter((c) => blocked.has(c.id)).map((c) => `${String(c.rank)}${c.suit}`);
+  };
+
+  it('repartir tapa la escalera armada; antes no había ninguna', () => {
+    const before = spider({
+      stock: Array.from({ length: 10 }, (_, i) => `KS${i ? `.${String(i)}` : ''}`).join(' '),
+      tableau: ['9S 8S 7H', ...SP_FILLER.slice(1)],
+    });
+    expect(blockedLadders(before).size).toBe(0);
+    const after = applyLegal(before, { type: 'deal' });
+    expect(ids(after, 0)).toEqual(['9spades', '8spades', '7hearts']);
+    expect(blockedLadders(after).size).toBe(3); // las cartas sueltas no cuentan
+  });
+
+  it('si la carta repartida continúa la escalera, no está tapada', () => {
+    expect(blockedLadders(spider({ tableau: ['9S 8S 7H'] })).size).toBe(0);
+  });
+
+  it('sigue tapada al construir encima y se libera al sacar lo que la tapa', () => {
+    const s = spider({ tableau: ['9S 8S 4H', '3H', '5D'] });
+    const built = applyLegal(s, move(T(1), T(0)));
+    expect(ids(built, 0)).toEqual(['9spades', '8spades']);
+    const freed = applyLegal(s, move(T(0), T(2)));
+    expect(blockedLadders(freed).size).toBe(0);
+  });
+
+  it('varias escaleras tapadas en una columna; las de otros juegos no se marcan', () => {
+    const s = spider({ tableau: ['9S 8S KH QH 2D'] });
+    expect(blockedLadders(s).size).toBe(4);
+    expect(blockedLadders({ ...s, variant: 'scorpion' }).size).toBe(0);
   });
 });

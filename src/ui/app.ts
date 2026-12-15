@@ -3,6 +3,7 @@
  * del traductor (español / ruso).
  */
 import {
+  blockedLadders,
   freeCellRules,
   formatSeed,
   klondikeRules,
@@ -288,6 +289,7 @@ export class App {
 
     this.board = new Board(boardHost, this.tr);
     this.board.setLargeIndices(this.settings.largeIndices);
+    this.board.setDimmer(this.settings.dimBlocked ? blockedLadders : null);
     this.applyCosmetics();
     this.sounds.setEnabled(this.settings.sound);
     this.sounds.setVolume(this.settings.volume);
@@ -1645,6 +1647,11 @@ export class App {
     toggle('largeIndices', this.settings.largeIndices, (on) => {
       this.saveSettings({ largeIndices: on });
       this.board.setLargeIndices(on);
+      this.board.render(this.session.state, this.session.layout, 'instant');
+    });
+    toggle('dimBlocked', this.settings.dimBlocked, (on) => {
+      this.saveSettings({ dimBlocked: on });
+      this.board.setDimmer(on ? blockedLadders : null);
       this.board.render(this.session.state, this.session.layout, 'instant');
     });
     target.appendChild(

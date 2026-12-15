@@ -44,6 +44,30 @@ export function isSameSuitRun(cards: readonly Card[]): boolean {
   return true;
 }
 
+/**
+ * Ids de las cartas de escaleras armadas (dos o más, descendentes, de cualquier palo) que quedaron
+ * tapadas por una carta que no las continúa. Una jugada siempre continúa la escalera de destino,
+ * así que el corte solo aparece al repartir del mazo. Se deduce del estado: no hay nada que guardar.
+ */
+export function blockedLadders(state: GameState): ReadonlySet<string> {
+  const blocked = new Set<string>();
+  if (state.variant !== 'spider') return blocked;
+  for (const column of state.piles) {
+    if (column.kind !== 'tableau') continue;
+    let ladder: Card[] = [];
+    for (const card of column.cards) {
+      if (!card.faceUp) continue;
+      const prev = ladder.at(-1);
+      if (prev && prev.rank !== card.rank + 1) {
+        if (ladder.length > 1) for (const c of ladder) blocked.add(c.id);
+        ladder = [];
+      }
+      ladder.push(card);
+    }
+  }
+  return blocked;
+}
+
 /** Si una columna termina en K→A del mismo palo, la retira a la primera fundación libre. */
 function removeCompleted(piles: readonly Pile[], columnIds: readonly string[]): Pile[] {
   let next = [...piles];

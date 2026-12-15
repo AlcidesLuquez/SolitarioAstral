@@ -43,6 +43,16 @@ describe('contraste de los design tokens (WCAG)', () => {
     expect(contrast(token('suit-red'), token('suit-black'))).toBeGreaterThanOrEqual(2);
   });
 
+  it('escalera tapada: sigue legible y se distingue de una carta normal', () => {
+    const bg = token('card-face-bg-blocked');
+    expect(contrast(token('suit-red-blocked'), bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('suit-black-blocked'), bg)).toBeGreaterThanOrEqual(7);
+    expect(contrast(token('suit-red-blocked'), token('suit-black-blocked'))).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(contrast(token('card-face-bg'), bg)).toBeGreaterThanOrEqual(1.4);
+  });
+
   it('texto sobre la mesa: AAA en todo el degradé', () => {
     for (const bg of ['table-bg-top', 'table-bg-mid', 'table-bg-bottom']) {
       expect(contrast(token('text-on-table'), token(bg))).toBeGreaterThanOrEqual(7);
