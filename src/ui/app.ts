@@ -85,6 +85,21 @@ import {
 } from '../pwa/stats';
 import { isRecord as isPlainRecord, type KeyValueStore } from '../pwa/storage';
 import {
+  applyBackup,
+  createBackup,
+  daysSince,
+  KEY_BACKUP_META,
+  parseBackupMeta,
+  PRE_RESTORE,
+  shouldRemind,
+  summarize,
+  type Backup,
+  type BackupMeta,
+} from '../pwa/backup';
+import { offerBackupFile } from '../pwa/backup-file';
+import { requestPersistence, type SnapshotStore } from '../pwa/snapshots';
+import { backupField } from './backup-view';
+import {
   completedBy,
   constellationProgress,
   evaluateAchievements,
@@ -209,6 +224,9 @@ export class App {
   private pathProgress: PathProgress;
   /** Partidas por semana (v2). */
   private weekly: WeeklyLog;
+  private backupMeta: BackupMeta;
+  /** Se restauró una copia y la página se está recargando: no hay que guardar encima. */
+  private leaving = false;
   private readonly ambient = createAmbient(() => this.sounds.output());
   /** Repetición de la victoria en curso (temporizador). */
   private replayTimer: number | null = null;
@@ -248,7 +266,14 @@ export class App {
   private searchToken = 0;
   private searching = false;
 
-  constructor(root: HTMLElement, store: KeyValueStore, detectedLocale: Locale) {
+  constructor(
+    root: HTMLElement,
+    store: KeyValueStore,
+    detectedLocale: Locale,
+    private readonly snapshots: SnapshotStore,
+    /** Al abrir se recuperaron datos dañados desde una copia interna (se avisa en la portada). */
+    private recovered: boolean,
+  ) {
     this.root = root;
     this.store = store;
     this.settings = parseSettings(store.read(KEY_SETTINGS));
@@ -258,6 +283,7 @@ export class App {
     this.records = parseRecords(store.read(KEY_RECORDS));
     this.pathProgress = parsePathProgress(store.read(KEY_PATH));
     this.weekly = parseWeeklyLog(store.read(KEY_WEEKLY));
+    this.backupMeta = parseBackupMeta(store.read(KEY_BACKUP_META));
     const locale = this.settings.locale ?? detectedLocale;
     this.tr = createTranslator(locale);
     document.documentElement.lang = locale;
@@ -415,6 +441,8 @@ export class App {
     this.updateStatus();
     // Logros acumulativos que ya se cumplían con el progreso guardado (por ejemplo, de la 1.x).
     this.startupUnlocks = this.checkAchievements(null);
+    this.takeSnapshot();
+    if (summarize(this.currentBackup(false)).played > 0) void requestPersistence();
     this.openCover();
   }
 
@@ -514,7 +542,65 @@ export class App {
       });
       this.store.write(KEY_DAILY, this.dailyLog);
     }
-    return this.checkAchievements(record);
+    const unlocked = this.checkAchievements(record);
+    this.takeSnapshot();
+    return unlocked;
+  }
+
+  /* ---------------- Copias de seguridad ---------------- */
+
+  private currentBackup(withGame: boolean): Backup {
+    return createBackup(this.store, new Date(), withGame);
+  }
+
+  /** Copia interna del día (solo si ya hay algo para perder). */
+  private takeSnapshot(): void {
+    const backup = this.currentBackup(false);
+    if (summarize(backup).played > 0) void this.snapshots.save(backup);
+  }
+
+  private writeBackupMeta(meta: BackupMeta): void {
+    this.backupMeta = meta;
+    this.store.write(KEY_BACKUP_META, meta);
+  }
+
+  /** Guarda el archivo de copia; false si se canceló. Llamar directo desde un toque (iOS). */
+  private async saveBackupFile(): Promise<boolean> {
+    this.save();
+    const backup = this.currentBackup(true);
+    if ((await offerBackupFile(backup)) === 'cancelled') return false;
+    this.markSaved(backup);
+    return true;
+  }
+
+  private markSaved(backup: Backup): void {
+    const { played, constellations } = summarize(backup);
+    const savedAt = backup.createdAt;
+    this.writeBackupMeta({ savedAt, played, constellations, dismissedAt: null });
+  }
+
+  /** Reemplaza todo el progreso por el de la copia y recarga. Antes guarda lo que había. */
+  private async restoreBackup(backup: Backup, fromFile: boolean): Promise<boolean> {
+    this.save();
+    const before = this.currentBackup(false);
+    if (summarize(before).played > 0) {
+      // Sin esa red no se reemplaza nada.
+      if (!(await this.snapshots.put({ id: PRE_RESTORE, backup: before }))) return false;
+    }
+    if (!applyBackup(this.store, backup)) return false;
+    if (fromFile) this.markSaved(backup);
+    this.leaving = true;
+    location.reload();
+    return true;
+  }
+
+  private lastSavedText(): string {
+    const { savedAt } = this.backupMeta;
+    if (savedAt === null) return this.tr.t('backupNever');
+    const days = daysSince(savedAt, new Date());
+    return days === 0
+      ? this.tr.t('backupLastToday')
+      : this.tr.t('backupLast', { days: this.tr.plural('days', days) });
   }
 
   /** "✦ Logro nuevo: …" con los nombres en el idioma actual. */
@@ -594,6 +680,11 @@ export class App {
         path: this.pathProgress,
         journal: this.progress.journal,
         weekly: this.weekly,
+        notice: this.recovered
+          ? 'recovered'
+          : shouldRemind(this.backupMeta, summarize(this.currentBackup(false)), new Date())
+            ? 'remind'
+            : null,
       },
       {
         continueGame: () => {
@@ -625,6 +716,14 @@ export class App {
           this.cover.close();
           this.announceStartupUnlocks();
           this.startChallenge(id);
+        },
+        saveBackup: () => this.saveBackupFile(),
+        dismissNotice: () => {
+          if (this.recovered) this.recovered = false;
+          else {
+            const dismissedAt = new Date().toISOString();
+            this.writeBackupMeta({ ...this.backupMeta, dismissedAt });
+          }
         },
         openOptions: () => {
           this.cover.close();
@@ -869,6 +968,7 @@ export class App {
   }
 
   private save(): void {
+    if (this.leaving) return;
     this.creditPlayTime();
     if (this.session.state.status === 'won') {
       // Partida terminada: no hay nada que retomar.
@@ -1779,6 +1879,20 @@ export class App {
     });
     seedField.append(form, seedError, el('p', 'field__hint', tr.t('seedHelp')));
     target.appendChild(seedField);
+
+    target = section('sectionBackup', 'sectionBackupHint');
+    target.appendChild(
+      backupField({
+        tr,
+        lastSaved: () => this.lastSavedText(),
+        formatDate: (iso) => formatDay(localDay(new Date(iso)), tr.locale),
+        current: () => this.currentBackup(false),
+        save: () => this.saveBackupFile(),
+        snapshots: () => this.snapshots.list(),
+        isPersistent: requestPersistence,
+        restore: (backup, fromFile) => this.restoreBackup(backup, fromFile),
+      }),
+    );
 
     target = section('sectionGeneral', 'sectionGeneralHint');
 

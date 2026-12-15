@@ -44,6 +44,8 @@ saber si el reparto es justo. Este juego es lo contrario:
   los desafíos, los logros, Opciones o Estadísticas.
 - En Spider, las escaleras del mismo palo que quedan tapadas al repartir se ven en gris (se apaga en
   Opciones → Vista).
+- Copia de seguridad (Opciones): un archivo con todo el progreso para guardar o restaurar, copias
+  automáticas en el dispositivo y un recordatorio cuando hay progreso nuevo sin respaldo.
 - Estadísticas por juego: partidas, victorias, rachas, mejor tiempo y horas jugadas.
 - Español y ruso (índices Т/В/Д/К), elegido según el idioma del dispositivo y cambiable a mano.
 - En la compu, se juega también con teclado: flechas, Enter, Espacio, Esc y H para la pista.

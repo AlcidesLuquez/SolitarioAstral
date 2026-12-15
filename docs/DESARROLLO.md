@@ -426,6 +426,18 @@ explain.ts`) devuelve un código de motivo según las reglas de cada juego; la U
   escaleras del mismo palo, de dos o más, que quedaron antes del último corte. La app se la
   pasa a la mesa con `setDimmer` y la clase `is-blocked` cambia los colores por los tokens
   `*-blocked`. Opciones → Vista, clave `dimBlocked`, encendida por defecto.
+- **Copias de seguridad** (2.1.0), en capas:
+  - `src/pwa/backup.ts` (puro): formato del archivo (`app`, `format`, `createdAt`, `data`,
+    `game`). Todo lo que entra pasa por los mismos validadores que el almacenamiento. Una clave
+    nueva de progreso se agrega a `PARSERS`; un cambio incompatible sube `BACKUP_FORMAT`.
+  - `src/pwa/snapshots.ts`: copias internas en IndexedDB, una por día (las 7 más nuevas y la
+    última de cada uno de 6 meses), más `antes-de-restaurar`. Se hacen al abrir y al terminar
+    cada partida. Al abrir, `recoverDamaged` completa las claves que faltan o no se pueden leer,
+    antes de que la app lea nada.
+  - `src/pwa/backup-file.ts`: hoja de compartir en pantallas táctiles, descarga en la compu.
+  - Recordatorio en la portada (`shouldRemind`, clave `backup`): 10 partidas nuevas y 14 días
+    desde la última copia, o una constelación nueva. "Ahora no" lo calla 7 días.
+  - `navigator.storage.persist()` se pide al abrir si ya hay partidas; el navegador puede negarse.
 - **Opciones y portada**: la hoja de opciones se arma en secciones `<details>` (helper `section` en
   `openSheet`); la portada agrupa sus botones en Jugar, Retos y Tu progreso, con Opciones al final.
 - **Zoom por doble toque (iOS)**: `touch-action: manipulation` en toda la página, `touchend` y
